@@ -14,7 +14,6 @@ int child_outcome(okl_long pid, bool block, int* status, int* terminated, bool& 
 void job_forget(okl_long unit);
 bool child_memory(okl_long pid, bool ended, okl_u64& now, okl_u64& peak);
 bool child_cpu(okl_long pid, okl_u64& ns);
-int resource_preference();
 bool child_faults(okl_long pid, okl_u64& minor, okl_u64& major);
 }
 
@@ -44,7 +43,11 @@ bool names_preopens(const char* s, kal_uintptr n) {
 // THE TWO VARIABLES 0.23 WRITES BESIDE IT: what each grant carries
 // (`KAL_GRANT_RIGHTS', read in fs.cpp) and the started program's resource
 // preference (`KAL_RESOURCES', read in env.cpp). A value of either the caller
-// supplied is left out where this start writes its own.
+// supplied is left out where this start writes its own. A start that states no
+// preference writes none and leaves the caller's variable where it is: the
+// preference is inherited through the environment the caller gives
+// (openkal 0.26.1, clause 7.17), and a program that is not an openkal program
+// receives exactly that environment.
 constexpr char     kRights[]    = "KAL_GRANT_RIGHTS=";
 constexpr okl_uptr kRightsLen   = sizeof kRights - 1;
 constexpr char     kResources[] = "KAL_RESOURCES=";
@@ -65,7 +68,8 @@ struct conveyance {
     // The descriptors of the records, placed after the grants.
     okl_long record_src[16];
     kal_uintptr records = 0;
-    // KAL_RESOURCES's value, or empty to leave what the caller's environment holds.
+    // KAL_RESOURCES's value for a start that states a preference; null leaves
+    // the environment the caller gave as it was.
     const char* resources = nullptr;
 };
 
@@ -180,7 +184,7 @@ struct vector {
                    const kal_preopen* grants, kal_uintptr g, const conveyance& c) {
         auto left_out = [&](const char* s, kal_uintptr l) {
             return names_preopens(s, l) || starts_with(s, l, kRights, kRightsLen)
-                || starts_with(s, l, kResources, kResourcesLen);
+                || (c.resources && starts_with(s, l, kResources, kResourcesLen));
         };
         kal_uintptr kept = 0;
         okl_uptr total = 0;
@@ -1009,14 +1013,9 @@ int kal_process_spawn(const kal_spawn* how,
         okl::copy(carry.rights + carry.rights_len, prefix, plen); carry.rights_len += plen;
         carry.any_rights = true;
     }
-    {
-        const int own = okl::resource_preference();
-        const int asked = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? 1
-                        : preference == KAL_SPAWN_RESOURCES_ECONOMY ? 2
-                        : preference == KAL_SPAWN_RESOURCES_BALANCED ? 0 : own;
-        carry.resources = asked == 1 ? "performance" : asked == 2 ? "economy"
-                        : preference != 0 ? "balanced" : nullptr;
-    }
+    carry.resources = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? "performance"
+                    : preference == KAL_SPAWN_RESOURCES_ECONOMY ? "economy"
+                    : preference == KAL_SPAWN_RESOURCES_BALANCED ? "balanced" : nullptr;
 
     vector args, envs;
     if (!args.build(argv, argv_lens, argc)) return kal_err_no_memory;

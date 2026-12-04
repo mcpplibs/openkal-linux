@@ -5,11 +5,23 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.0"
+openkal = "0.26.1"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.2"
+openkal-linux = "0.27.3"
 ```
+
+## What 0.27.3 changes
+
+**A start that states no preference leaves the environment as it was given**
+(openkal 0.26.1, clause 7.17). A start removed every `KAL_RESOURCES` variable the
+caller gave and wrote this process's own preference where it was not balanced, so
+a program of the environment that is not an openkal program --- a compiler, a
+shell --- received a variable its caller had not written, and a caller that
+composed an environment could not start a program with the default. The variable
+is now written only for a start that states a preference; a caller that passes its
+own environment on passes its preference with it. The suite of 0.26.1 observes
+both starts.
 
 ## What 0.27.2 fixes
 
