@@ -140,6 +140,8 @@ enum : okl_long {
     nr_setitimer = 38, nr_rt_sigreturn = 15, nr_process_vm_readv = 310,
     nr_landlock_create_ruleset = 444, nr_landlock_add_rule = 445,
     nr_landlock_restrict_self = 446, nr_sysinfo = 99,
+    // openkal 0.26.2: the user a session bus authenticates (openkal.secret).
+    nr_getuid = 102,
 };
 
 #elif defined(__aarch64__) || (defined(__riscv) && __riscv_xlen == 64)
@@ -305,6 +307,7 @@ enum : okl_long {
     nr_setitimer = 103, nr_rt_sigreturn = 139, nr_process_vm_readv = 270,
     nr_landlock_create_ruleset = 444, nr_landlock_add_rule = 445,
     nr_landlock_restrict_self = 446, nr_sysinfo = 179,
+    nr_getuid = 174,
 #if defined(__riscv)
     // Only here: the instruction cache made to observe the data path's writes
     // (arch/riscv/include/uapi/asm/unistd.h, __NR_arch_specific_syscall + 15).
@@ -402,6 +405,8 @@ enum : okl_long {
     nr_setitimer = 104, nr_rt_sigreturn = 173, nr_process_vm_readv = 347,
     nr_landlock_create_ruleset = 444, nr_landlock_add_rule = 445,
     nr_landlock_restrict_self = 446, nr_sysinfo = 116,
+    // `getuid32': the call of this name here is the sixteen-bit one.
+    nr_getuid = 199,
     // Only here: the forms the functions below reach, and the thread pointer's
     // segment.
     nr_llseek = 140, nr_mmap2 = 192, nr_ftruncate64 = 194, nr_pread64_32 = 180,

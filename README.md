@@ -5,11 +5,46 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.1"
+openkal = "0.26.2"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.3"
+openkal-linux = "0.27.4"
 ```
+
+## What 0.27.4 adds (openkal 0.26.2)
+
+**`openkal.secret`, through the Secret Service.** A secret a program keeps for its
+user goes where the user's other secrets are: the collection the alias `default`
+names (`login`, unlocked when the user logs in) of whatever answers to
+`org.freedesktop.secrets` on the session bus --- gnome-keyring, KWallet's
+service, KeePassXC. The client is this package's own (`src/secret.cpp`): a
+socket to the bus named by `DBUS_SESSION_BUS_ADDRESS` (a path or an abstract
+name), or the user bus at `$XDG_RUNTIME_DIR/bus`; the bus's EXTERNAL
+authentication; and the eleven calls the API needs, marshalled by hand, because a
+C library's D-Bus client is not reachable from beneath the C library and a
+loader that is one static program has none to load. A secret is found by the
+attributes `service` and `username`, which are the ones gh's and Python's
+keyring libraries and libsecret's `secret-tool` use for the same pair.
+
+| The session | `kal_secret_open` |
+| --- | --- |
+| no bus, or one reached only by another transport | `kal_err_not_found` |
+| a bus with nothing answering to `org.freedesktop.secrets` | `kal_err_not_found` |
+| a service with no default collection (making one asks for a password) | `kal_err_again` |
+| the default collection locked | `kal_err_again` |
+| a reply not within five seconds | `kal_err_again` |
+
+Nothing waits for a person: a prompt the service hands back --- to unlock, to
+confirm a creation or a deletion --- is dismissed, never shown, and the operation
+is `kal_err_again`. The session's encryption is `plain`: the bus is this user's
+own socket, and a party able to read it can open the unlocked collection itself.
+Sixteen stores may be open at once; each holds its connection and session, and
+the bytes of a secret are overwritten when an operation returns.
+
+`tests/secret_store.cpp` makes each of those sessions with a private bus that
+activates nothing and a scratch gnome-keyring, and compares the attributes with
+libsecret's `secret-tool` in both directions. `tools/scratch-secret-service.sh`
+gives the conformance suite a store of its own (below).
 
 ## What 0.27.3 changes
 
@@ -219,8 +254,9 @@ second and third.
 
 ## Interfaces provided
 
-Every interface of `SURFACE.txt` except `openkal.prof` and `openkal.debug`, which
-are a loader's (clause 12.3). `tools/check-surface.sh --complete` in the specification package
+Every interface of `SURFACE.txt`, `openkal.secret` among them from 0.27.4.
+`openkal.prof` and `openkal.debug` are a loader's (clause 12.3) and are provided
+to a program of this environment from 0.24 (openkal 0.23). `tools/check-surface.sh --complete` in the specification package
 compares the exported names against `SURFACE.txt`.
 
 ## The stack a started context is given
@@ -430,7 +466,18 @@ than the specification.
 
 ```bash
 git clone https://github.com/mcpplibs/openkal .spec
-bash .spec/tools/run-conformance.sh openkal-linux . full
+bash .spec/tools/run-conformance.sh openkal-linux . full,optional
+```
+
+The suite's `secret` feature writes into the store it is given only when
+`OPENKAL_CONFORMANCE_SECRET=1`, because a store is a user's own. A store of the
+run's own --- a private bus and a scratch gnome-keyring (Debian and Ubuntu:
+`dbus-daemon`, `gnome-keyring`) --- is what CI gives it:
+
+```bash
+eval "$(bash tools/scratch-secret-service.sh start /tmp/okl-secret)"
+bash .spec/tools/run-conformance.sh openkal-linux . full,optional,secret
+bash tools/scratch-secret-service.sh stop /tmp/okl-secret
 ```
 
 This package's own `tests/` are additional, and examine the operations version

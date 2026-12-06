@@ -182,6 +182,21 @@ jobs:
 
       - uses: ./.github/actions/mtest
 
+      # A SECRET SERVICE OF THE RUN'S OWN (0.27.4, openkal 0.26.2). The suite's
+      # `secret' feature writes into the store it is given only when
+      # OPENKAL_CONFORMANCE_SECRET=1, and this one is a private bus with a scratch
+      # gnome-keyring; tests/secret_store.cpp makes its own buses and keyrings and
+      # compares the attributes with libsecret's secret-tool.
+      - name: A Secret Service for the run
+        run: |
+          set -euo pipefail
+          # The runner image's package lists name versions the archive has since
+          # replaced (qemu-user: 404), so they are read again first.
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq dbus-daemon gnome-keyring libsecret-tools > /dev/null
+          bash tools/scratch-secret-service.sh start "$RUNNER_TEMP/secret-service" \
+            | sed -E "s/^export ([A-Z_]+)='?([^']*)'?$/\1=\2/" >> "$GITHUB_ENV"
+
       - name: Every interface, every kind of examination
         run: |
           # `optional` IS PART OF THE SET AND WAS NOT, WHICH MADE THE STEP'S
@@ -197,7 +212,11 @@ jobs:
           # This implementation is the one that may name `optional` entire: it
           # is the only one providing every interface, which is why it is the
           # reference. A backend that declines one names the others by hand.
-          bash .spec/tools/run-conformance.sh openkal-linux . full,optional
+          #
+          # `secret` (openkal 0.26.2) is outside `optional`: three of the
+          # ecosystem's implementations provide it, and a set demanding it would
+          # turn the others' permitted absence into a link failure.
+          bash .spec/tools/run-conformance.sh openkal-linux . full,optional,secret
 
       - name: Point at the specification's working tree
         run: |
@@ -484,6 +503,7 @@ jobs:
         if: matrix.toolchain == 'llvm@22.1.8'
         run: |
           set -euo pipefail
+          sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq qemu-user > /dev/null
           for arch in i386 riscv64; do
             OPENKAL_INCLUDE="$PWD/.spec/include" bash tools/arch-check.sh "$arch"
