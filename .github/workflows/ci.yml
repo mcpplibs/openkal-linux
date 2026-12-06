@@ -190,6 +190,9 @@ jobs:
       - name: A Secret Service for the run
         run: |
           set -euo pipefail
+          # The runner image's package lists name versions the archive has since
+          # replaced (qemu-user: 404), so they are read again first.
+          sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq dbus-daemon gnome-keyring libsecret-tools > /dev/null
           bash tools/scratch-secret-service.sh start "$RUNNER_TEMP/secret-service" \
             | sed -E "s/^export ([A-Z_]+)='?([^']*)'?$/\1=\2/" >> "$GITHUB_ENV"
@@ -500,6 +503,7 @@ jobs:
         if: matrix.toolchain == 'llvm@22.1.8'
         run: |
           set -euo pipefail
+          sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq qemu-user > /dev/null
           for arch in i386 riscv64; do
             OPENKAL_INCLUDE="$PWD/.spec/include" bash tools/arch-check.sh "$arch"
