@@ -646,6 +646,9 @@ struct start_plan {
     const conveyance*      carry;      // 0.23: the records placed after the grants
     bool                   confine;    // 0.23: held to the grants by Landlock
     const okl_u32*         grant_rights;
+    bool                   foreground; // 0.26.3: the unit takes the terminal's foreground
+    bool                   no_terminal;// 0.26.3: a session of its own, no controlling terminal
+    okl_long               group;      // 0.26.3: the caller's process group
 };
 
 constexpr okl_uptr kStartStack = 64 * 1024;
@@ -771,7 +774,27 @@ int start_image(void* arg) {
     // program has been replaced. Zero means "your own", which is how a group
     // comes into existence at all --- there is nothing to create beforehand,
     // which is why the interface reports the identity rather than taking it.
-    if (unit) okl::sys(okl::nr_setpgid, 0, join);
+    //
+    // WITHOUT A CONTROLLING TERMINAL (openkal 0.26.3, clause 7.21): a session of
+    // its own, whose group is the program's own --- the new unit, when one was
+    // asked for, since joining one that exists was refused before the start.
+    if (plan.no_terminal) okl::sys(okl::nr_setsid);
+    else if (unit) okl::sys(okl::nr_setpgid, 0, join);
+
+    // THE TERMINAL'S FOREGROUND, GIVEN TO THE UNIT BEFORE THE PROGRAM RUNS
+    // (openkal 0.26.3, clause 7.20): here, on the started side, because a program
+    // that touched the terminal before its starter gave the foreground would
+    // already be stopped. Only a foreground the caller's group holds is passed
+    // on. Every signal is held in this image, so setting the group from what is
+    // now the background is not stopped by SIGTTOU.
+    if (plan.foreground) {
+        int holder = 0;
+        if (!okl::failed(okl::sys(okl::nr_ioctl, 0, okl::tiocgpgrp, reinterpret_cast<okl_long>(&holder)))
+            && holder == static_cast<int>(plan.group)) {
+            const int own = static_cast<int>(okl::sys(okl::nr_getpgid, 0));
+            okl::sys(okl::nr_ioctl, 0, okl::tiocspgrp, reinterpret_cast<okl_long>(&own));
+        }
+    }
 
     // SIGPIPE AS THIS PROGRAM WAS STARTED WITH, not as this implementation
     // set it for its own writes (env.cpp): an ignore would outlive `execve'.
@@ -943,8 +966,29 @@ int kal_process_spawn(const kal_spawn* how,
     constexpr kal_uintptr nulls = KAL_SPAWN_NULL_IN | KAL_SPAWN_NULL_OUT | KAL_SPAWN_NULL_ERR;
     constexpr kal_uintptr preferences = KAL_SPAWN_RESOURCES_BALANCED | KAL_SPAWN_RESOURCES_PERFORMANCE
                                       | KAL_SPAWN_RESOURCES_ECONOMY;
-    if (how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | nulls | preferences | KAL_SPAWN_CONFINE))
+    if (how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | nulls | preferences | KAL_SPAWN_CONFINE
+                       | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL))
         return kal_err_not_supported;
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.26.3, clauses 7.20 and 7.21).
+    const bool foreground = (how->flags & KAL_SPAWN_FOREGROUND) != 0;
+    const bool no_terminal = (how->flags & KAL_SPAWN_NO_TERMINAL) != 0;
+    if (foreground && how->job == nullptr) return kal_err_invalid;
+    if (no_terminal) {
+        if (foreground) return kal_err_invalid;
+        // A session cannot hold another session's group: a new unit only.
+        if (how->job != nullptr && how->job->h != 0) return kal_err_invalid;
+        // Given a terminal among its streams, it would have one.
+        const kal_uintptr null_at[3] = { KAL_SPAWN_NULL_IN, KAL_SPAWN_NULL_OUT, KAL_SPAWN_NULL_ERR };
+        const kal_uintptr given[3] = { streams ? streams->in.h : 0, streams ? streams->out.h : 0,
+                                       streams ? streams->err.h : 0 };
+        for (int i = 0; i < 3; ++i) {
+            if (how->flags & null_at[i]) continue;
+            const okl_long fd = given[i] != 0 ? static_cast<okl_long>(given[i]) : i;
+            okl::ktermios t{};
+            if (!okl::failed(okl::sys(okl::nr_ioctl, fd, okl::tcgets, reinterpret_cast<okl_long>(&t))))
+                return kal_err_invalid;
+        }
+    }
     // ONE PREFERENCE (0.23); and a confinement this kernel cannot make is
     // refused, not ignored.
     const kal_uintptr preference = how->flags & preferences;
@@ -1060,7 +1104,8 @@ int kal_process_spawn(const kal_spawn* how,
              reinterpret_cast<okl_long>(&caller_mask), sizeof every);
     const start_plan plan{ how, &p, granted, b, w, in, ou, er, &args, &envs, &report, resolved,
                            named, use_name, unit, bind, join, mine, &caller_mask,
-                           &carry, confine, grant_rights };
+                           &carry, confine, grant_rights, foreground, no_terminal,
+                           okl::sys(okl::nr_getpgid, 0) };
     const okl_long stack = okl::mmap( 0, static_cast<okl_long>(kStartStack),
                                     okl::prot_read | okl::prot_write,
                                     okl::map_private | okl::map_anonymous, -1, 0);
@@ -1174,6 +1219,41 @@ int kal_process_job_enter(kal_job* j) {
     // this program the leader, and `getpid' is that leader's identifier.
     if (join == 0) j->h = static_cast<kal_uintptr>(okl::sys(okl::nr_getpid));
     return kal_ok;
+}
+
+// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.26.3, clause 7.20),
+// from what the terminal and the groups are now: nothing is kept between a start
+// and this call. Never from a program that is running --- given only where this
+// program's group holds it, taken back only from a group with no member left.
+int kal_process_job_foreground(kal_stream terminal, const kal_job* unit) {
+    const okl_long fd = static_cast<okl_long>(terminal.h);
+    okl::ktermios t{};
+    if (okl::failed(okl::sys(okl::nr_ioctl, fd, okl::tcgets, reinterpret_cast<okl_long>(&t))))
+        return kal_err_invalid;
+    int holder = 0;
+    // Not this program's controlling terminal: its foreground is not this
+    // program's to move.
+    if (okl::failed(okl::sys(okl::nr_ioctl, fd, okl::tiocgpgrp, reinterpret_cast<okl_long>(&holder))))
+        return kal_err_permission;
+    const int own = static_cast<int>(okl::sys(okl::nr_getpgid, 0));
+    int to = own;
+    if (unit != nullptr) {
+        if (holder != own) return kal_err_permission;
+        to = static_cast<int>(unit->h);
+    } else {
+        if (holder == own) return kal_ok;
+        // A group with a member left answers the probe; an empty one is ESRCH.
+        if (okl::sys(okl::nr_kill, -static_cast<okl_long>(holder), 0) != -okl::e_srch)
+            return kal_err_permission;
+    }
+    // From the background, setting the group raises SIGTTOU: held for the call.
+    okl::ksigset ttou = okl::ksigset{1} << (22 - 1), previous = 0;
+    okl::sys(okl::nr_rt_sigprocmask, 0 /* SIG_BLOCK */, reinterpret_cast<okl_long>(&ttou),
+             reinterpret_cast<okl_long>(&previous), sizeof ttou);
+    const okl_long r = okl::sys(okl::nr_ioctl, fd, okl::tiocspgrp, reinterpret_cast<okl_long>(&to));
+    okl::sys(okl::nr_rt_sigprocmask, 2 /* SIG_SETMASK */, reinterpret_cast<okl_long>(&previous), 0,
+             sizeof previous);
+    return okl::failed(r) ? okl::translate(r) : kal_ok;
 }
 
 // Every program in the unit, including ones this implementation never held a
@@ -1680,6 +1760,7 @@ kal_uintptr kal_process_props(void) {
          | KAL_PROCESS_PROP_JOB | KAL_PROCESS_PROP_JOB_USAGE
          | KAL_PROCESS_PROP_JOB_LIMIT_SUPERVISED
          | KAL_PROCESS_PROP_NULL_STREAMS
+         | KAL_PROCESS_PROP_FOREGROUND | KAL_PROCESS_PROP_NO_TERMINAL
          | (landlock_abi() >= kConfinementAbi ? KAL_PROCESS_PROP_CONFINE : 0u)
          | (open_id_available() || stat_state(0) != 0 ? KAL_PROCESS_PROP_OPEN_ID : 0u)
          // AGREES WITH `kal_process_stop_requested', because the header

@@ -5,11 +5,57 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.2"
+openkal = "0.26.3"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.4"
+openkal-linux = "0.27.5"
 ```
+
+## What 0.27.5 adds (openkal 0.26.3)
+
+**A unit in the terminal's foreground.** `KAL_SPAWN_FOREGROUND` makes the started
+program, in the process group that is its unit, set the terminal's foreground group
+to its own before it replaces itself --- where the caller's group holds the
+foreground, and with every signal held, so the step is not stopped by `SIGTTOU`.
+`kal_process_job_foreground` gives the foreground to a unit (`TIOCSPGRP`, with
+`SIGTTOU` held) where the caller's group holds it, and takes it back where the
+group holding it has no member left (`kill(-group, 0)` is `ESRCH`); nothing is
+kept between the two (clause 7.20). Observed on a pseudo-terminal that leads a
+session the test makes (`tests/openkal_0_27.cpp`).
+
+**A program without a controlling terminal.** `KAL_SPAWN_NO_TERMINAL` makes the
+started program call `setsid` instead of `setpgid`: it leads a session of its own,
+whose group is the new unit when one is asked for, and `/dev/tty` cannot be opened
+in it. A terminal among its streams (`TCGETS` answers on it), a foreground beside it
+and a unit that exists are refused before anything is started (clause 7.21).
+
+**A channel that carries handles** (`openkal.channel`, clause 7.22). A pair of
+local sockets that keeps message boundaries (`SOCK_SEQPACKET`), and the kernel's
+transfer of descriptors (`SCM_RIGHTS`, installed close-on-exec): a message is one
+packet, received whole or not at all. Each packet begins with its handle count and
+each handle's kind, so a stream comes back as a stream and a directory as a
+directory; a message that does not fit is measured with a peek (`MSG_TRUNC`) that
+asks for no descriptors, and stays. An endpoint placed where a stream goes is taken
+back by the started program as the channel it is (`kal_channel_adopt` checks the
+socket's type). `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
+group, which a member may leave with `setsid` or `setpgid`. Observed across a start
+in `tests/openkal_0_27.cpp`. **Reached by a name** (`kal_channel_listen_at`,
+`kal_channel_accept`, `kal_channel_connect_at`): a listening socket of the same kind,
+bound where `kal_net_listen_at` binds its own (`/proc/self/fd/<dir>/<name>`), so a
+connector's packets wait in its queue until it is accepted, and a connection never
+accepted is reset when the listener closes. The suite holds 449 observations with
+every feature.
+
+**The tables of attenuated directories take no bytes of a program.** The table of
+handles (4,096 entries of 32 bytes) and the table of roots (64 of 168 bytes) began
+with members initialised to -1 (no descriptor, no root, no record), so the compiler
+placed both, 141,824 bytes, in `.data`: every program that links the attenuation
+carried them in its file and loaded them, whether it attenuated a directory or
+not. A free entry and a free root are now all zero bytes, an entry known to be in
+use by its `used` flag and a root by `live` as before, and each is given its values
+where it is made (`new_entry`, `new_root`): both tables lie in `.bss`. Measured
+with omui's smallest terminal application, which links them through mcpplibs.os:
+141,824 bytes fewer loaded (from `.data` to `.bss`), its behaviour the same.
 
 ## What 0.27.4 adds (openkal 0.26.2)
 

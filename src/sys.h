@@ -116,12 +116,14 @@ enum : okl_long {
     // openkal 0.13: whether a node may be started
     nr_fchmodat = 268,
     // openkal 0.11: the directory a started program runs in, and the unit it joins
-    nr_fchdir = 81, nr_setpgid = 109, nr_getpgid = 121, nr_rt_sigaction = 13,
+    nr_fchdir = 81, nr_setpgid = 109, nr_getpgid = 121, nr_setsid = 112, nr_rt_sigaction = 13,
     // openkal.net and openkal.datagram
     nr_socket = 41, nr_connect = 42, nr_accept = 43, nr_sendto = 44,
     nr_recvfrom = 45, nr_shutdown = 48, nr_bind = 49, nr_listen = 50,
     nr_getsockname = 51, nr_getpeername = 52, nr_accept4 = 288,
     nr_setsockopt = 54, nr_pipe2 = 293,
+    // openkal 0.26.3: openkal.channel
+    nr_socketpair = 53, nr_sendmsg = 46, nr_recvmsg = 47, nr_getsockopt = 55,
     // openkal.timeout. ppoll and not poll: the bound is stated in nanoseconds
     // and poll takes milliseconds, so poll could not express a bound finer than
     // the granularity this implementation reports.
@@ -288,12 +290,14 @@ enum : okl_long {
     // openkal 0.13: whether a node may be started
     nr_fchmodat = 53,
     // openkal 0.11: the directory a started program runs in, and the unit it joins
-    nr_fchdir = 50, nr_setpgid = 154, nr_getpgid = 155, nr_rt_sigaction = 134,
+    nr_fchdir = 50, nr_setpgid = 154, nr_getpgid = 155, nr_setsid = 157, nr_rt_sigaction = 134,
     // openkal.net and openkal.datagram
     nr_socket = 198, nr_connect = 203, nr_accept = 202, nr_sendto = 206,
     nr_recvfrom = 207, nr_shutdown = 210, nr_bind = 200, nr_listen = 201,
     nr_getsockname = 204, nr_getpeername = 205, nr_accept4 = 242,
     nr_setsockopt = 208, nr_pipe2 = 59,
+    // openkal 0.26.3: openkal.channel
+    nr_socketpair = 199, nr_sendmsg = 211, nr_recvmsg = 212, nr_getsockopt = 209,
     // openkal.timeout. This architecture has no `poll' at all, only `ppoll',
     // which is a second reason the bound is expressed through the latter.
     nr_ppoll = 73,
@@ -390,13 +394,15 @@ enum : okl_long {
     nr_getrandom = 355, nr_sched_setscheduler = 156,
     nr_mincore = 218,
     nr_fchmodat = 306,
-    nr_fchdir = 133, nr_setpgid = 57, nr_getpgid = 132, nr_rt_sigaction = 174,
+    nr_fchdir = 133, nr_setpgid = 57, nr_getpgid = 132, nr_setsid = 66, nr_rt_sigaction = 174,
     // Each call of a socket has its own number from kernel 4.3; `accept' has
     // none here, and `accept4' with no flags is the same call.
     nr_socket = 359, nr_connect = 362, nr_accept = -1, nr_sendto = 369,
     nr_recvfrom = 371, nr_shutdown = 373, nr_bind = 361, nr_listen = 363,
     nr_getsockname = 367, nr_getpeername = 368, nr_accept4 = 364,
     nr_setsockopt = 366, nr_pipe2 = 331,
+    // openkal 0.26.3: openkal.channel
+    nr_socketpair = 360, nr_sendmsg = 370, nr_recvmsg = 372, nr_getsockopt = 365,
     nr_ppoll = 414,
     nr_renameat2 = 353, nr_pidfd_open = 434, nr_waitid = 284,
     nr_rt_sigprocmask = 175,
@@ -425,7 +431,7 @@ enum : okl_long {
 // C library and this implementation has none.
 enum : int {
     e_perm = 1, e_noent = 2, e_intr = 4, e_io = 5, e_2big = 7, e_noexec = 8, e_badf = 9,
-    e_child = 10,
+    e_srch = 3, e_child = 10,
     e_again = 11, e_nomem = 12, e_acces = 13, e_fault = 14, e_busy = 16,
     e_exist = 17, e_xdev = 18, e_nodev = 19, e_notdir = 20, e_isdir = 21,
     e_inval = 22, e_nfile = 23, e_mfile = 24, e_notty = 25, e_fbig = 27,
@@ -939,6 +945,8 @@ struct kwinsize {
 
 enum : okl_long {
     tcgets = 0x5401, tcsets = 0x5402, tiocgwinsz = 0x5413,
+    // The terminal's foreground process group, read and set (openkal 0.26.3).
+    tiocgpgrp = 0x540f, tiocspgrp = 0x5410,
 };
 
 // Positions within ktermios::lflag and ktermios::iflag, and the two entries of
