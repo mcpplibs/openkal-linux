@@ -7,6 +7,10 @@
 // a pseudo-terminal that is the controlling terminal of a session this test
 // makes, because the suite has no terminal to give.
 //
+// A CHANNEL ACROSS A START (clause 7.22): one end placed where a stream goes is
+// taken back by the started program as the channel it is, and a stream sent on it
+// reaches that program, which answers through it.
+//
 // A PROGRAM WITHOUT A CONTROLLING TERMINAL (clause 7.21): it leads a session of
 // its own and cannot open the terminal by name; a terminal among its streams, a
 // foreground asked for beside it, and a unit that exists are refused.
@@ -22,6 +26,9 @@ import openkal.types;
 import openkal.env;
 import openkal.fs;
 import openkal.process;
+import openkal.stream;
+import openkal.channel;
+import openkal.version;
 import mcpplibs.mtest;
 
 using namespace mcpplibs::mtest;
@@ -120,6 +127,23 @@ child no_tty{"no-tty", [](std::vector<std::string>) {
     return 0;
 }};
 
+// Takes its input as a channel, receives a stream with a message, and writes the
+// answer through the stream it was given.
+child channel_echo{"channel-echo", [](std::vector<std::string>) {
+    kal_channel ch{};
+    if (kal_channel_adopt(kal_stdin(), &ch) != kal_ok) return 41;
+    char buf[16];
+    kal_carried got[1]{};
+    kal_uintptr len = 0, count = 0;
+    if (kal_channel_receive(ch, buf, sizeof buf, &len, got, 1, &count) != kal_ok) return 42;
+    if (len != 4 || count != 1 || got[0].kind != kal::channel::carry_stream) return 43;
+    const kal_stream answer{ got[0].h };
+    if (kal_stream_write(answer, "pong", 4) != 4) return 44;
+    kal_process_channel_close(answer);
+    kal_channel_close(ch);
+    return 0;
+}};
+
 UTest openkal_0_27_test{"openkal_0_27", [] {
     if (!name_self()) { fail("the program's own image is named"); return; }
     expect((kal_process_props() & kal::process::foreground.bits) != 0) << "KAL_PROCESS_PROP_FOREGROUND is claimed";
@@ -150,6 +174,32 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
     expect(WIFEXITED(ws) && WEXITSTATUS(ws) == 0)
         << "a unit holds the foreground from its start, is taken back once ended, and never from a running one"
         << " (the driver reported " << (WIFEXITED(ws) ? WEXITSTATUS(ws) : -1) << ")";
+
+    // A channel across a start.
+    {
+        expect(kal::provides(kal::iface::channel)) << "openkal.channel is provided";
+        expect((kal_process_props() & kal::process::unit_held.bits) == 0)
+            << "a unit is a process group here, which a member may leave: KAL_PROCESS_PROP_UNIT_HELD is not claimed";
+        kal_channel a{}, b{};
+        expect(fatal(kal_channel_pair(&a, &b) == kal_ok)) << "a pair is made";
+        const kal_spawn_streams given{ kal_channel_stream(b), {0}, {0} };
+        kal_process q{};
+        expect(fatal(start("channel-echo", (kal::process::null_out_flag | kal::process::null_err_flag).bits,
+                           nullptr, &given, q) == kal_ok)) << "a program is started with a channel for its input";
+        kal_channel_close(b);
+        kal_stream mine{}, theirs{};
+        expect(fatal(kal_process_channel(&mine, &theirs) == kal_ok));
+        const kal_carried sent{ kal::channel::carry_stream, theirs.h };
+        expect(kal_channel_send(a, "ping", 4, &sent, 1) == kal_ok) << "a stream is sent to it on the channel";
+        kal_process_channel_close(theirs);
+        char answer[8] = {};
+        const kal_intptr n = kal_stream_read(mine, answer, sizeof answer);
+        expect(n == 4 && std::string(answer, 4) == "pong")
+            << "the started program took its input as the channel and answered through the stream it received";
+        expect(finish(q) == 0) << "and it ended well";
+        kal_process_channel_close(mine);
+        kal_channel_close(a);
+    }
 
     // Without a controlling terminal.
     kal_process p{};

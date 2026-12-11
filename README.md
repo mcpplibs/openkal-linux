@@ -29,6 +29,18 @@ whose group is the new unit when one is asked for, and `/dev/tty` cannot be open
 in it. A terminal among its streams (`TCGETS` answers on it), a foreground beside it
 and a unit that exists are refused before anything is started (clause 7.21).
 
+**A channel that carries handles** (`openkal.channel`, clause 7.22). A pair of
+local sockets that keeps message boundaries (`SOCK_SEQPACKET`), and the kernel's
+transfer of descriptors (`SCM_RIGHTS`, installed close-on-exec): a message is one
+packet, received whole or not at all. Each packet begins with its handle count and
+each handle's kind, so a stream comes back as a stream and a directory as a
+directory; a message that does not fit is measured with a peek (`MSG_TRUNC`) that
+asks for no descriptors, and stays. An endpoint placed where a stream goes is taken
+back by the started program as the channel it is (`kal_channel_adopt` checks the
+socket's type). `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
+group, which a member may leave with `setsid` or `setpgid`. Observed across a start
+in `tests/openkal_0_27.cpp`; the suite holds 438 observations with every feature.
+
 ## What 0.27.4 adds (openkal 0.26.2)
 
 **`openkal.secret`, through the Secret Service.** A secret a program keeps for its

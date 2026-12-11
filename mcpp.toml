@@ -65,6 +65,7 @@ provides-interfaces = [
     "openkal.prof",
     "openkal.debug",
     "openkal.secret",
+    "openkal.channel",
 ]
 
 [dependencies]

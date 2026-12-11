@@ -29,7 +29,9 @@ kal_u64 kal_interfaces(void) {
          // (0.23): samples and a fault's report (observe.cpp).
          | KAL_IFACE_PROF     | KAL_IFACE_DEBUG
          // 0.27.4 (openkal 0.26.2): the Secret Service over the session bus.
-         | KAL_IFACE_SECRET;
+         | KAL_IFACE_SECRET
+         // 0.27.5 (openkal 0.26.3): a channel that carries handles (channel.cpp).
+         | KAL_IFACE_CHANNEL;
 }
 
 }
