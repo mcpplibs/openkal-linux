@@ -41,6 +41,17 @@ socket's type). `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
 group, which a member may leave with `setsid` or `setpgid`. Observed across a start
 in `tests/openkal_0_27.cpp`; the suite holds 438 observations with every feature.
 
+**The tables of attenuated directories take no bytes of a program.** The table of
+handles (4,096 entries of 32 bytes) and the table of roots (64 of 168 bytes) began
+with members initialised to -1 (no descriptor, no root, no record), so the compiler
+placed both, 141,824 bytes, in `.data`: every program that links the attenuation
+carried them in its file and loaded them, whether it attenuated a directory or
+not. A free entry and a free root are now all zero bytes, an entry known to be in
+use by its `used` flag and a root by `live` as before, and each is given its values
+where it is made (`new_entry`, `new_root`): both tables lie in `.bss`. Measured
+with omui's smallest terminal application, which links them through mcpplibs.os:
+141,824 bytes fewer loaded (from `.data` to `.bss`), its behaviour the same.
+
 ## What 0.27.4 adds (openkal 0.26.2)
 
 **`openkal.secret`, through the Secret Service.** A secret a program keeps for its
