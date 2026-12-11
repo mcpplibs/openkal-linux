@@ -135,6 +135,7 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
         ::setsid();
         const int t = ::open(slave.c_str(), O_RDWR);   // the session leader's first terminal: its own
         if (t < 0) ::_exit(90);
+        ::ioctl(t, TIOCSCTTY, 0);   // where opening it does not make it so (BSD)
         ::dup2(t, 0); ::dup2(t, 1); ::dup2(t, 2);
         if (t > 2) ::close(t);
         std::vector<char*> argv;
