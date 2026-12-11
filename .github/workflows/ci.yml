@@ -216,7 +216,7 @@ jobs:
           # `secret` (openkal 0.26.2) is outside `optional`: three of the
           # ecosystem's implementations provide it, and a set demanding it would
           # turn the others' permitted absence into a link failure.
-          bash .spec/tools/run-conformance.sh openkal-linux . full,optional,secret
+          bash .spec/tools/run-conformance.sh openkal-linux . full,optional,secret,foreground,channel
 
       - name: Point at the specification's working tree
         run: |
