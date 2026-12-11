@@ -5,11 +5,29 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.2"
+openkal = "0.27.0"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.4"
+openkal-linux = "0.28.0"
 ```
+
+## What 0.28 adds (openkal 0.27)
+
+**A unit in the terminal's foreground.** `KAL_SPAWN_FOREGROUND` makes the started
+program, in the process group that is its unit, set the terminal's foreground group
+to its own before it replaces itself --- where the caller's group holds the
+foreground, and with every signal held, so the step is not stopped by `SIGTTOU`.
+`kal_process_job_foreground` gives the foreground to a unit (`TIOCSPGRP`, with
+`SIGTTOU` held) where the caller's group holds it, and takes it back where the
+group holding it has no member left (`kill(-group, 0)` is `ESRCH`); nothing is
+kept between the two (clause 7.20). Observed on a pseudo-terminal that leads a
+session the test makes (`tests/openkal_0_27.cpp`).
+
+**A program without a controlling terminal.** `KAL_SPAWN_NO_TERMINAL` makes the
+started program call `setsid` instead of `setpgid`: it leads a session of its own,
+whose group is the new unit when one is asked for, and `/dev/tty` cannot be opened
+in it. A terminal among its streams (`TCGETS` answers on it), a foreground beside it
+and a unit that exists are refused before anything is started (clause 7.21).
 
 ## What 0.27.4 adds (openkal 0.26.2)
 
