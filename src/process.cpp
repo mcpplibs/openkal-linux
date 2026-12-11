@@ -646,9 +646,9 @@ struct start_plan {
     const conveyance*      carry;      // 0.23: the records placed after the grants
     bool                   confine;    // 0.23: held to the grants by Landlock
     const okl_u32*         grant_rights;
-    bool                   foreground; // 0.27: the unit takes the terminal's foreground
-    bool                   no_terminal;// 0.27: a session of its own, no controlling terminal
-    okl_long               group;      // 0.27: the caller's process group
+    bool                   foreground; // 0.26.3: the unit takes the terminal's foreground
+    bool                   no_terminal;// 0.26.3: a session of its own, no controlling terminal
+    okl_long               group;      // 0.26.3: the caller's process group
 };
 
 constexpr okl_uptr kStartStack = 64 * 1024;
@@ -775,14 +775,14 @@ int start_image(void* arg) {
     // comes into existence at all --- there is nothing to create beforehand,
     // which is why the interface reports the identity rather than taking it.
     //
-    // WITHOUT A CONTROLLING TERMINAL (openkal 0.27, clause 7.21): a session of
+    // WITHOUT A CONTROLLING TERMINAL (openkal 0.26.3, clause 7.21): a session of
     // its own, whose group is the program's own --- the new unit, when one was
     // asked for, since joining one that exists was refused before the start.
     if (plan.no_terminal) okl::sys(okl::nr_setsid);
     else if (unit) okl::sys(okl::nr_setpgid, 0, join);
 
     // THE TERMINAL'S FOREGROUND, GIVEN TO THE UNIT BEFORE THE PROGRAM RUNS
-    // (openkal 0.27, clause 7.20): here, on the started side, because a program
+    // (openkal 0.26.3, clause 7.20): here, on the started side, because a program
     // that touched the terminal before its starter gave the foreground would
     // already be stopped. Only a foreground the caller's group holds is passed
     // on. Every signal is held in this image, so setting the group from what is
@@ -969,7 +969,7 @@ int kal_process_spawn(const kal_spawn* how,
     if (how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | nulls | preferences | KAL_SPAWN_CONFINE
                        | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL))
         return kal_err_not_supported;
-    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.27, clauses 7.20 and 7.21).
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.26.3, clauses 7.20 and 7.21).
     const bool foreground = (how->flags & KAL_SPAWN_FOREGROUND) != 0;
     const bool no_terminal = (how->flags & KAL_SPAWN_NO_TERMINAL) != 0;
     if (foreground && how->job == nullptr) return kal_err_invalid;
@@ -1221,7 +1221,7 @@ int kal_process_job_enter(kal_job* j) {
     return kal_ok;
 }
 
-// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.27, clause 7.20),
+// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.26.3, clause 7.20),
 // from what the terminal and the groups are now: nothing is kept between a start
 // and this call. Never from a program that is running --- given only where this
 // program's group holds it, taken back only from a group with no member left.

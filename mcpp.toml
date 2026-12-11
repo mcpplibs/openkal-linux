@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-linux"
-version     = "0.28.0"
+version     = "0.27.5"
 description = "The reference implementation of openkal for Linux, written on the kernel's own system-call interface so that it can be placed beneath a C library as well as above one."
 license     = "Apache-2.0"
 
@@ -68,7 +68,7 @@ provides-interfaces = [
 ]
 
 [dependencies]
-# The specification's 0.27 (a unit in the terminal's foreground, a program
+# The specification's 0.26.3 (a unit in the terminal's foreground, a program
 # without a controlling terminal), from its split branch until it is released.
 openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/split" }
 
@@ -127,6 +127,6 @@ standalone = { defines = ["OKL_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
-# mtest reaches mcpplibs.os, whose release admits openkal below 0.27: its split
-# branch admits 0.27 until both are released.
+# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3
+# until it is released.
 mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }

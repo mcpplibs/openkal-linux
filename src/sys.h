@@ -939,7 +939,7 @@ struct kwinsize {
 
 enum : okl_long {
     tcgets = 0x5401, tcsets = 0x5402, tiocgwinsz = 0x5413,
-    // The terminal's foreground process group, read and set (openkal 0.27).
+    // The terminal's foreground process group, read and set (openkal 0.26.3).
     tiocgpgrp = 0x540f, tiocspgrp = 0x5410,
 };
 

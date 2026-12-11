@@ -5,13 +5,13 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.27.0"
+openkal = "0.26.3"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.28.0"
+openkal-linux = "0.27.5"
 ```
 
-## What 0.28 adds (openkal 0.27)
+## What 0.27.5 adds (openkal 0.26.3)
 
 **A unit in the terminal's foreground.** `KAL_SPAWN_FOREGROUND` makes the started
 program, in the process group that is its unit, set the terminal's foreground group
