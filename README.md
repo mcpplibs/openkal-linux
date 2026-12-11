@@ -39,7 +39,12 @@ asks for no descriptors, and stays. An endpoint placed where a stream goes is ta
 back by the started program as the channel it is (`kal_channel_adopt` checks the
 socket's type). `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
 group, which a member may leave with `setsid` or `setpgid`. Observed across a start
-in `tests/openkal_0_27.cpp`; the suite holds 438 observations with every feature.
+in `tests/openkal_0_27.cpp`. **Reached by a name** (`kal_channel_listen_at`,
+`kal_channel_accept`, `kal_channel_connect_at`): a listening socket of the same kind,
+bound where `kal_net_listen_at` binds its own (`/proc/self/fd/<dir>/<name>`), so a
+connector's packets wait in its queue until it is accepted, and a connection never
+accepted is reset when the listener closes. The suite holds 449 observations with
+every feature.
 
 **The tables of attenuated directories take no bytes of a program.** The table of
 handles (4,096 entries of 32 bytes) and the table of roots (64 of 168 bytes) began
