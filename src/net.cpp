@@ -3,7 +3,10 @@
 #include "endpoint.h"
 #include <openkal/net.h>
 
-namespace okl { kal_uintptr volume_props_of(int fd); }   // fs.cpp
+namespace okl {
+kal_uintptr volume_props_of(int fd);   // fs.cpp
+int local_address(kal_dir base, const char* name, kal_uintptr len, unsigned char (&addr)[110], okl_long& alen);
+}
 
 // openkal.net upon the kernel's socket calls.
 //
@@ -129,15 +132,18 @@ int kal_net_accept(kal_net_listener l, kal_net_conn* out) {
     }
 }
 
+}  // extern "C"
+
 // A RENDEZVOUS AT A NAME (0.17): a socket of the local family bound to a name
 // in the directory. The kernel binds to a path and not beneath a descriptor,
 // so the directory is named through the descriptor itself,
 // `/proc/self/fd/<dir>/<name>', which the kernel resolves through the
 // descriptor --- the directory the caller holds, wherever it has since been
 // moved. The address holds 108 bytes, and a name that does not fit beside
-// that prefix is one this environment cannot place (kal_err_invalid).
-static int local_address(kal_dir base, const char* name, kal_uintptr len,
-                         unsigned char (&addr)[110], okl_long& alen) {
+// that prefix is one this environment cannot place (kal_err_invalid). A
+// channel's rendezvous names its socket the same way (channel.cpp).
+int okl::local_address(kal_dir base, const char* name, kal_uintptr len,
+                       unsigned char (&addr)[110], okl_long& alen) {
     const int dir = okl::unpack(base.h);
     if (dir < 0 || !okl::acceptable(name, len) || len == 0) return kal_err_invalid;
     for (kal_uintptr i = 0; i < len; ++i) if (name[i] == '/') return kal_err_invalid;
@@ -159,11 +165,13 @@ static int local_address(kal_dir base, const char* name, kal_uintptr len,
     return kal_ok;
 }
 
+extern "C" {
+
 int kal_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_net_listener* out) {
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
-    if (const int rc = local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
+    if (const int rc = okl::local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
     const okl_long fd = okl::sys(okl::nr_socket, 1 /* AF_UNIX */, okl::sock_stream | okl::sock_cloexec, 0);
     if (okl::failed(fd)) return okl::translate(fd);
     if (const okl_long r = okl::sys(okl::nr_bind, fd, reinterpret_cast<okl_long>(addr), alen); okl::failed(r)) {
@@ -183,7 +191,7 @@ int kal_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_net_
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
-    if (const int rc = local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
+    if (const int rc = okl::local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
     const okl_long fd = okl::sys(okl::nr_socket, 1 /* AF_UNIX */, okl::sock_stream | okl::sock_cloexec, 0);
     if (okl::failed(fd)) return okl::translate(fd);
     for (;;) {

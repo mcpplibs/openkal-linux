@@ -22,6 +22,10 @@
 #include "handle.h"
 #include <openkal/channel.h>
 
+namespace okl {
+int local_address(kal_dir base, const char* name, kal_uintptr len, unsigned char (&addr)[110], okl_long& alen);   // net.cpp
+}
+
 namespace {
 
 constexpr okl_long af_unix = 1, sock_seqpacket = 5, sock_cloexec = 0x80000;
@@ -225,6 +229,66 @@ int kal_channel_adopt(kal_stream s, kal_channel* out) {
     if (fd < 0 || fd >= okl::kMaxDescriptor || !is_channel(static_cast<int>(fd))) return kal_err_invalid;
     *out = kal_channel{ okl::pack(static_cast<int>(fd)) };
     return kal_ok;
+}
+
+// A CHANNEL REACHED BY A NAME: a listening socket of the same kind, bound where
+// `kal_net_listen_at' binds its own (net.cpp), so a connector's packets wait in
+// its queue until it is accepted.
+int kal_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_channel_listener* out) {
+    if (out == nullptr) return kal_err_invalid;
+    unsigned char addr[110] = {};
+    okl_long alen = 0;
+    if (const int rc = okl::local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
+    const okl_long fd = okl::sys(okl::nr_socket, af_unix, sock_seqpacket | sock_cloexec, 0);
+    if (okl::failed(fd)) return okl::translate(fd);
+    if (const okl_long r = okl::sys(okl::nr_bind, fd, reinterpret_cast<okl_long>(addr), alen); okl::failed(r)) {
+        okl::sys(okl::nr_close, fd);
+        return r == -98 /* EADDRINUSE */ ? kal_err_exists : okl::translate(r);
+    }
+    if (const okl_long r = okl::sys(okl::nr_listen, fd, 128); okl::failed(r)) {
+        okl::sys(okl::nr_close, fd);
+        return okl::translate(r);
+    }
+    out->h = okl::pack(static_cast<int>(fd));
+    return kal_ok;
+}
+
+int kal_channel_accept(kal_channel_listener l, kal_channel* out) {
+    const int fd = okl::unpack(l.h);
+    if (fd < 0 || out == nullptr) return kal_err_invalid;
+    for (;;) {
+        const okl_long r = okl::sys(okl::nr_accept4, fd, 0, 0, sock_cloexec);
+        if (okl::interrupted(r)) continue;
+        if (okl::failed(r)) return okl::translate(r);
+        out->h = okl::pack(static_cast<int>(r));
+        return kal_ok;
+    }
+}
+
+int kal_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_channel* out) {
+    if (out == nullptr) return kal_err_invalid;
+    unsigned char addr[110] = {};
+    okl_long alen = 0;
+    if (const int rc = okl::local_address(base, name, len, addr, alen); rc != kal_ok) return rc;
+    const okl_long fd = okl::sys(okl::nr_socket, af_unix, sock_seqpacket | sock_cloexec, 0);
+    if (okl::failed(fd)) return okl::translate(fd);
+    for (;;) {
+        const okl_long r = okl::sys(okl::nr_connect, fd, reinterpret_cast<okl_long>(addr), alen);
+        if (okl::interrupted(r)) continue;
+        if (okl::failed(r)) {
+            okl::sys(okl::nr_close, fd);
+            // Nothing listening: no name, or a name a listener left behind.
+            return (r == -okl::e_noent || r == -111 /* ECONNREFUSED */) ? kal_err_not_found : okl::translate(r);
+        }
+        break;
+    }
+    out->h = okl::pack(static_cast<int>(fd));
+    return kal_ok;
+}
+
+void kal_channel_listener_close(kal_channel_listener l) {
+    const int fd = okl::unpack(l.h);
+    if (fd >= 0) okl::sys(okl::nr_close, fd);
 }
 
 }  // extern "C"
