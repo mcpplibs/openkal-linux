@@ -14,7 +14,7 @@
 import openkal.types;
 import openkal.stream;
 import openkal.terminal;
-import openkal.net;
+import openkal.link;
 import openkal.datagram;
 import openkal.space;
 import openkal.timeout;
@@ -88,30 +88,30 @@ void terminal_section() {
               "a refused size leaves both outputs untouched");
 }
 
-// openkal.net
+// openkal.link: a stream reached at an address
 void net_section() {
     const auto want = loopback(0);
-    const auto l = kal::net::listen(want);
+    const auto l = kal::link::listen(kal::link::stream, kal::link::at(want));
     check(l.e == kal_ok, "a listener opens on the loopback address");
     if (l.e != kal_ok) return;
 
-    const auto bound = kal::net::local(l.l);
+    const auto bound = kal::link::local(l.l);
     check(bound.e == kal_ok && bound.ep.port != 0,
           "a listener opened on port zero reports the port it was given");
-    if (bound.e != kal_ok || bound.ep.port == 0) { kal::net::close(l.l); return; }
+    if (bound.e != kal_ok || bound.ep.port == 0) { kal::link::close(l.l); return; }
 
-    const auto c = kal::net::connect(loopback(bound.ep.port));
+    const auto c = kal::link::connect(kal::link::stream, kal::link::at(loopback(bound.ep.port)));
     check(c.e == kal_ok, "a connection to the listener is established");
-    if (c.e != kal_ok) { kal::net::close(l.l); return; }
+    if (c.e != kal_ok) { kal::link::close(l.l); return; }
 
-    const auto a = kal::net::accept(l.l);
+    const auto a = kal::link::accept(l.l);
     check(a.e == kal_ok, "the listener accepts the connection");
-    if (a.e != kal_ok) { kal::net::close(c.c); kal::net::close(l.l); return; }
+    if (a.e != kal_ok) { kal::link::close(c.l); kal::link::close(l.l); return; }
 
     // The streams the two connections own. Borrowed, and released with the
     // connection rather than separately.
-    const auto cs = kal::net::stream(c.c);
-    const auto ss = kal::net::stream(a.c);
+    const auto cs = kal::link::stream_of(c.l);
+    const auto ss = kal::link::stream_of(a.l);
 
     // A connection is a stream, and its bytes move through the stream
     // operations. That this interface adds no transfer operation of its own is
@@ -127,8 +127,8 @@ void net_section() {
               std::memcmp(buf, msg, sizeof msg - 1) == 0,
           "the bytes read are the bytes written");
 
-    if (kal::net::has(kal::net::halfclose)) {
-        check(kal::net::shutdown(c.c, kal::net::shut::write) == kal_ok,
+    if (kal::link::has(kal::link::halfclose)) {
+        check(kal::link::shutdown(c.l, kal::link::shut::write) == kal_ok,
               "a claimed half-closure is performed");
         char eof[4] = {};
         const kal_intptr e = kal_stream_read(ss, eof, sizeof eof);
@@ -139,13 +139,13 @@ void net_section() {
     // rather than read as one it does.
     kal_endpoint odd{};
     odd.addr_len = 7;
-    const auto bad = kal::net::connect(odd);
+    const auto bad = kal::link::connect(kal::link::stream, kal::link::at(odd));
     check(bad.e == kal_err_invalid,
           "an endpoint of unknown length is refused, not misread");
 
-    kal::net::close(a.c);
-    kal::net::close(c.c);
-    kal::net::close(l.l);
+    kal::link::close(a.l);
+    kal::link::close(c.l);
+    kal::link::close(l.l);
 }
 
 // openkal.datagram
@@ -204,7 +204,7 @@ void space_section() {
     check(terminated == 0, "the started context ended of its own accord");
     check(status == 7, "the entry received the argument it was given");
     check(marker == 0, "a store in the copied space is not observed in the original");
-    kal_process_close(p.p);
+    kal::process::close(p.p);
 }
 
 // A BOUNDED TRANSFER WAITS UPON THE STREAM IT THEN TRANSFERS UPON.
@@ -238,7 +238,7 @@ void timeout_stream_section() {
     int made = 0;
 
     for (; made < n; ++made) {
-        if (kal_process_channel(&mine[made], &theirs[made]) != kal_ok) break;
+        if (kal_process_pipe(&mine[made], &theirs[made]) != kal_ok) break;
         const char byte = 'x';
         if (kal_stream_write(theirs[made], &byte, 1) != 1) break;
     }
@@ -262,17 +262,17 @@ void timeout_stream_section() {
     // The mirror. A stream with nothing in it must expire, and must expire
     // rather than transfer a byte belonging to another stream.
     kal_stream empty_mine{}, empty_theirs{};
-    if (kal_process_channel(&empty_mine, &empty_theirs) == kal_ok) {
+    if (kal_process_pipe(&empty_mine, &empty_theirs) == kal_ok) {
         char buf[1] = {};
         check(kal::timeout::read(empty_mine, buf, 1, 1000000) == -kal_err_again,
               "a bounded read of a stream with nothing waiting expires");
-        kal_process_channel_close(empty_theirs);
-        kal_process_channel_close(empty_mine);
+        kal::process::close_pipe(empty_theirs);
+        kal::process::close_pipe(empty_mine);
     }
 
     for (int i = 0; i < made; ++i) {
-        kal_process_channel_close(theirs[i]);
-        kal_process_channel_close(mine[i]);
+        kal::process::close_pipe(theirs[i]);
+        kal::process::close_pipe(mine[i]);
     }
 }
 
@@ -284,12 +284,12 @@ void timeout_section() {
     // A bounded read of a listener that nobody connects to must expire rather
     // than wait. A listener is used rather than the standard input because the
     // latter may be a file, which is always ready.
-    const auto l = kal::net::listen(loopback(0));
+    const auto l = kal::link::listen(kal::link::stream, kal::link::at(loopback(0)));
     if (l.e == kal_ok) {
         const auto a = kal::timeout::accept(l.l, 1000000 /* one millisecond */);
         check(a.e == kal_err_again,
               "an accept that nobody answers expires as kal_err_again");
-        kal::net::close(l.l);
+        kal::link::close(l.l);
     }
 
     // A transfer of zero bytes does not wait and is not bounded.
@@ -306,9 +306,9 @@ void timeout_section() {
 // the names do something rather than merely existing.
 void process_additions_section() {
     // A channel carries bytes from one end to the other. Both ends are owned and
-    // both are released through kal_process_channel_close.
+    // both are released through kal::process::close_pipe (KAL_KIND_STREAM_OWNED).
     kal_stream mine{}, theirs{};
-    const int rc = kal_process_channel(&mine, &theirs);
+    const int rc = kal_process_pipe(&mine, &theirs);
     check(rc == kal_ok, "a channel is created");
     if (rc != kal_ok) return;
 
@@ -326,15 +326,15 @@ void process_additions_section() {
     // THE END OF INPUT IS WHAT THE RELEASE IS FOR. A parent that does not close
     // the far end after a spawn never observes it, which is the deadlock this
     // pair invites and the reason the release is declared beside the operation.
-    kal_process_channel_close(theirs);
+    kal::process::close_pipe(theirs);
     const kal_intptr eof = kal_stream_read(mine, buf, sizeof buf);
     check(eof == 0,
           "closing the far end is observed as end of input on the near one");
-    kal_process_channel_close(mine);
+    kal::process::close_pipe(mine);
 
     // The property word claims both additions, so both must be answered. Named
     // through the module, because a macro does not cross a module boundary.
-    check(kal::process::has(kal::process::channel),
+    check(kal::process::has(kal::process::pipes),
           "the property word claims the channel it just provided");
     check(kal::process::has(kal::process::grant_dir),
           "the property word claims the directory grant");

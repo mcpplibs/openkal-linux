@@ -5,11 +5,32 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.4"
+openkal = "0.27.0"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.6"
+openkal-linux = "0.28.0"
 ```
+
+## What 0.28.0 changes (openkal 0.27)
+
+openkal 0.27 converges the surface (its `docs/model.md` is the model, `docs/migration/0.27.md` the
+names), and this implementation follows it; nothing behaves differently.
+
+- **One release and one stream view** (`src/handle.cpp`): `kal_close` and `kal_stream_of` dispatch on
+  the handle's kind to the unit of its interface. An owned stream (`KAL_KIND_STREAM_OWNED`) is a pipe's
+  end or a stream received; a borrowed one is never closed.
+- **One enquiry of properties** (`src/version.cpp`): `kal_props(KAL_IFACE_*)` answers what each
+  interface's own enquiry did.
+- **`openkal.link`** (`src/link.cpp`): one transport whose shape is the socket's own, so nothing is
+  kept beside the descriptor. A stream is a TCP socket or an `AF_UNIX` stream socket; the message shapes
+  are the `SOCK_SEQPACKET` pair of 0.27.5's channel; the stream with handles
+  (`KAL_LINK_HANDLES`) is the `AF_UNIX` stream socket with `SCM_RIGHTS` beside the bytes, a received
+  descriptor arriving as a file --- the convention a display server's protocol uses. A link reached at a
+  name binds at `/proc/self/fd/<dir>/<name>` as before.
+- **A file with no name** (`KAL_OPEN_ANONYMOUS`): `memfd_create`, read, written and mapped like any file.
+- **The pipe** is `kal_process_pipe`, and `KAL_PROCESS_PROP_PIPE`.
+
+The sections below use the names of the openkal each version was written against.
 
 ## What 0.27.6 adds (openkal 0.26.4)
 

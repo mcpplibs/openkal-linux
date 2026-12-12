@@ -33,8 +33,8 @@ bool put(const char* name, const char* text) {
     const auto flags = kal::fs::open::write | kal::fs::open::create
                      | kal::fs::open::truncate;
     if (kal::fs::open_file(here(), name, std::strlen(name), flags, &f) != kal_ok) return false;
-    const kal_intptr r = kal_stream_write(kal_fs_stream(f), text, std::strlen(text));
-    kal_fs_close_file(f);
+    const kal_intptr r = kal_stream_write(kal::fs::stream_of(f), text, std::strlen(text));
+    kal::fs::close(f);
     return r == static_cast<kal_intptr>(std::strlen(text));
 }
 
@@ -43,8 +43,8 @@ long get(const char* name, char* buf, kal_uintptr cap) {
     kal_file f{};
     if (kal::fs::open_file(here(), name, std::strlen(name), kal::fs::open::read, &f) != kal_ok)
         return -1;
-    const kal_intptr r = kal_stream_read(kal_fs_stream(f), buf, cap);
-    kal_fs_close_file(f);
+    const kal_intptr r = kal_stream_read(kal::fs::stream_of(f), buf, cap);
+    kal::fs::close(f);
     return r >= 0 ? static_cast<long>(r) : -1;
 }
 
@@ -72,7 +72,7 @@ UTest conformance_additions_test{"conformance_additions", [] {
     kal_fs_remove(here(), name, n);
     check(kal::fs::open_file(here(), name, n, excl, &f) == kal_ok,
           "creating a name that does not exist succeeds");
-    kal_fs_close_file(f);
+    kal::fs::close(f);
 
     // --- appending ----------------------------------------------------------
     check(put(name, "one"), "a file is written before appending");
@@ -85,8 +85,8 @@ UTest conformance_additions_test{"conformance_additions", [] {
         // success for every call.
         kal_u64 at = 0;
         kal_fs_seek(a, 0, kal::fs::seek_set, &at);
-        kal_stream_write(kal_fs_stream(a), "two", 3);
-        kal_fs_close_file(a);
+        kal_stream_write(kal::fs::stream_of(a), "two", 3);
+        kal::fs::close(a);
     }
     len = get(name, buf, sizeof buf);
     check(len == 6 && std::memcmp(buf, "onetwo", 6) == 0,
@@ -105,7 +105,7 @@ UTest conformance_additions_test{"conformance_additions", [] {
         check(kal_fs_truncate(t, 9) == kal_ok, "the length is extended");
         check(kal_fs_file_info(t, kal::fs::field::all, &info) == kal_ok && info.size == 9,
               "extending reports the larger length");
-        kal_fs_close_file(t);
+        kal::fs::close(t);
     }
 
     // --- absence is an answer, and is distinguishable ------------------------
@@ -207,7 +207,7 @@ UTest conformance_additions_test{"conformance_additions", [] {
         kal_process_wait(p, &status, &terminated);
         check(terminated == 0 && status == 0,
               "the script ran, and it inherited no descriptor for its base directory");
-        kal_process_close(p);
+        kal::process::close(p);
         kal_fs_remove(here(), prog, pn);
     }
 

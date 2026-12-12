@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-linux"
-version     = "0.27.6"
+version     = "0.28.0"
 description = "The reference implementation of openkal for Linux, written on the kernel's own system-call interface so that it can be placed beneath a C library as well as above one."
 license     = "Apache-2.0"
 
@@ -68,9 +68,9 @@ provides-interfaces = [
 ]
 
 [dependencies]
-# Every patch release of the specification's minor version from the one that
-# declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
-openkal = { path = "../openkal" }   # 0.27.0 while it is developed; its version once released
+# Every patch release of the specification's minor version 0.27, the converged
+# surface this package exports (clause 8).
+openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/converge" }   # "^0.27.0" once released
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package
@@ -127,6 +127,5 @@ standalone = { defines = ["OKL_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
-# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3
-# until it is released.
-mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }
+# mtest reaches mcpplibs.os, whose converged line (openkal 0.27) is used until it is released.
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }

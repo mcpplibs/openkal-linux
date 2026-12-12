@@ -72,7 +72,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             int status = -1, terminated = -1;
             check(kal_process_wait(p, &status, &terminated) == kal_ok, "the program is waited for");
             check(status == 0 && terminated == 0, "the status it finished with is reported");
-            kal_process_close(p);
+            kal::process::close(p);
         }
 
         // A program that finishes with a non-zero status is distinguished from
@@ -88,7 +88,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             int status = -1, terminated = -1;
             kal_process_wait(q, &status, &terminated);
             check(status != 0, "a non-zero status is reported as such");
-            kal_process_close(q);
+            kal::process::close(q);
         }
 
         // Clause 7.6: the vector is passed unaltered, and argv[0] is the name
@@ -121,7 +121,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             kal_process_wait(r, &status, &terminated);
             check(status == 0 && terminated == 0,
                   "the started program observes the argument vector the caller supplied, unaltered");
-            kal_process_close(r);
+            kal::process::close(r);
         }
     }
 

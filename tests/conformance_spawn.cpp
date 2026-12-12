@@ -41,8 +41,8 @@ bool write_marker(kal_dir d, const char* text) {
     kal_file f{};
     const auto flags = kal::fs::open::write | kal::fs::open::create | kal::fs::open::truncate;
     if (kal::fs::open_file(d, kMarker, sizeof kMarker - 1, flags, &f) != kal_ok) return false;
-    const kal_intptr r = kal_stream_write(kal_fs_stream(f), text, std::strlen(text));
-    kal_fs_close_file(f);
+    const kal_intptr r = kal_stream_write(kal::fs::stream_of(f), text, std::strlen(text));
+    kal::fs::close(f);
     return r == static_cast<kal_intptr>(std::strlen(text));
 }
 
@@ -79,8 +79,8 @@ int grant_child(const std::vector<std::string>& argv) {
             kal_file f{}; char buf[64];
             if (kal::fs::open_file(d, kMarker, sizeof kMarker - 1, kal::fs::open::read, &f) != kal_ok)
                 return 60 + static_cast<int>(i);
-            const kal_intptr r = kal_stream_read(kal_fs_stream(f), buf, sizeof buf);
-            kal_fs_close_file(f);
+            const kal_intptr r = kal_stream_read(kal::fs::stream_of(f), buf, sizeof buf);
+            kal::fs::close(f);
             if (r != static_cast<kal_intptr>(std::strlen(expect)) || std::memcmp(buf, expect, r) != 0)
                 return 70 + static_cast<int>(i);
         }
@@ -113,7 +113,7 @@ int run_child(const kal_preopen* grants, kal_uintptr count,
         return -1;
     int status = -1, terminated = -1;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     return terminated == 0 ? status : -1;
 }
 
@@ -212,7 +212,7 @@ UTest conformance_spawn_test{"conformance_spawn", [] {
         if (rc == kal_ok) {
             int status = -1, terminated = -1;
             kal_process_wait(p, &status, &terminated);
-            kal_process_close(p);
+            kal::process::close(p);
             check(terminated == 0 && status == 0,
                   "an ordinary executable receives no descriptor above the three streams");
         }
@@ -220,8 +220,8 @@ UTest conformance_spawn_test{"conformance_spawn", [] {
 
     kal_fs_remove(a, kMarker, sizeof kMarker - 1);
     kal_fs_remove(b, kMarker, sizeof kMarker - 1);
-    kal_fs_close_dir(a);
-    kal_fs_close_dir(b);
+    kal::fs::close(a);
+    kal::fs::close(b);
     kal_fs_remove(working(), da, std::strlen(da));
     kal_fs_remove(working(), db, std::strlen(db));
 }};

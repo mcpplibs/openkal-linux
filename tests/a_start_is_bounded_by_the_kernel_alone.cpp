@@ -48,7 +48,7 @@ int start_shell(const std::vector<std::string>& args, const std::vector<std::str
     if (rc != kal_ok) return rc;
     int terminated = -1;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     if (terminated != 0) status = -1;
     return kal_ok;
 }

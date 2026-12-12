@@ -41,7 +41,7 @@ const char kService[] = "openkal-linux-test";
 int open_and_close() {
     kal_secret_store s{};
     const int rc = kal_secret_open(&s);
-    if (rc == kal_ok) kal_secret_close(s);
+    if (rc == kal_ok) kal::secret::close(s);
     return rc;
 }
 
@@ -62,7 +62,7 @@ int round_trip() {
              std::memcmp(buf, "second", 6) != 0) fail(4);
     else if (kal_secret_remove(s, kService, sizeof kService - 1, acct, sizeof acct - 1) != kal_ok) fail(5);
     else if (kal_secret_get(s, kService, sizeof kService - 1, acct, sizeof acct - 1, buf, sizeof buf) != -kal_err_not_found) fail(6);
-    kal_secret_close(s);
+    kal::secret::close(s);
     return step;
 }
 
@@ -72,7 +72,7 @@ int put_for_lookup(std::vector<std::string> args) {
     if (const int rc = kal_secret_open(&s); rc != kal_ok) return rc;
     const std::string acct = args.empty() ? "lookup" : args[0];
     const int rc = kal_secret_put(s, kService, sizeof kService - 1, acct.data(), acct.size(), "looked-up", 9);
-    kal_secret_close(s);
+    kal::secret::close(s);
     return rc;
 }
 
@@ -83,7 +83,7 @@ int get_for_check(std::vector<std::string> args) {
     const std::string acct = args.empty() ? "stored-elsewhere" : args[0];
     char buf[256];
     const kal_intptr n = kal_secret_get(s, kService, sizeof kService - 1, acct.data(), acct.size(), buf, sizeof buf);
-    kal_secret_close(s);
+    kal::secret::close(s);
     if (n < 0) return static_cast<int>(-n);
     std::fwrite(buf, 1, static_cast<std::size_t>(n), stdout);
     std::fflush(stdout);

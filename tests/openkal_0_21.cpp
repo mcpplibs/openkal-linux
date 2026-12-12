@@ -23,7 +23,7 @@ kal_u64 resident() {
     kal_program_info info{};
     info.self_size = sizeof info;
     const int e = kal_process_info(self, kal::process::info::memory, &info);
-    kal_process_close(self);
+    kal::process::close(self);
     return e == kal_ok && (info.present & kal::process::info::memory) ? info.memory_bytes : 0;
 }
 }  // namespace

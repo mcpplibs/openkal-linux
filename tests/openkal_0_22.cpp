@@ -73,7 +73,7 @@ UTest openkal_0_22_test{"openkal_0_22", [] {
     int status = -1, terminated = 0;
     if (e == kal_ok) {
         kal_process_wait(p, &status, &terminated);
-        kal_process_close(p);
+        kal::process::close(p);
     }
     expect(terminated == 0 && status == 0)
         << "the started program finds one character device there, reads its end and writes to it (reported "

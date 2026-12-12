@@ -32,14 +32,14 @@ bool self(identity& out) {
     kal_process me{};
     if (kal_process_self(&me) != kal_ok) return false;
     const bool ok = describe(me, out);
-    kal_process_close(me);
+    kal::process::close(me);
     return ok;
 }
 bool find(kal_u64 id, identity& out) {
     kal_process p{};
     if (kal_process_open_id(id, &p) != kal_ok) return false;
     const bool ok = describe(p, out);
-    kal_process_close(p);
+    kal::process::close(p);
     return ok;
 }
 }

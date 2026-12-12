@@ -17,7 +17,7 @@
 #include <thread>
 import openkal.types;
 import openkal.fs;
-import openkal.net;
+import openkal.link;
 import openkal.stream;
 import mcpplibs.mtest;
 
@@ -45,37 +45,39 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
         expect(fatal(kal_fs_open(dir, kName, sizeof kName - 1,
                                  (kal::fs::open::write | kal::fs::open::create | kal::fs::open::truncate).bits,
                                  &f) == kal_ok));
-        expect(fatal(kal_stream_write(kal_fs_stream(f), kText, 16) == 16));
-        kal_fs_close_file(f);
+        expect(fatal(kal_stream_write(kal::fs::stream_of(f), kText, 16) == 16));
+        kal::fs::close(f);
     }
 
     kal_endpoint any{};
     any.addr[0] = 127; any.addr[3] = 1; any.addr_len = 4;
-    kal_net_listener lis{};
-    expect(fatal(kal_net_listen(&any, &lis) == kal_ok));
-    kal_endpoint at{};
-    expect(fatal(kal_net_listener_local(lis, &at) == kal_ok));
+    const auto listening = kal::link::listen(kal::link::stream, kal::link::at(any));
+    expect(fatal(listening.e == kal_ok));
+    const kal_listener lis = listening.l;
+    const auto bound = kal::link::local(lis);
+    expect(fatal(bound.e == kal_ok));
+    const kal_endpoint at = bound.ep;
 
     std::atomic<bool> stop{false};
     std::atomic<long> served{0};
     std::thread accepting([&] {
         for (;;) {
-            kal_net_conn c{};
-            if (kal_net_accept(lis, &c) != kal_ok) break;
-            kal_stream_write(kal_net_stream(c), "okl", 3);
-            kal_net_close(c);
+            const auto c = kal::link::accept(lis);
+            if (c.e != kal_ok) break;
+            kal_stream_write(kal::link::stream_of(c.l), "okl", 3);
+            kal::link::close(c.l);
             served.fetch_add(1, std::memory_order_relaxed);
             if (stop.load(std::memory_order_relaxed)) break;
         }
     });
     std::thread connecting([&] {
         while (!stop.load(std::memory_order_relaxed)) {
-            kal_net_conn c{};
-            if (kal_net_connect(&at, &c) == kal_ok) kal_net_close(c);
+            const auto c = kal::link::connect(kal::link::stream, kal::link::at(at));
+            if (c.e == kal_ok) kal::link::close(c.l);
         }
         // One more, so the accepting context leaves its wait and sees the word.
-        kal_net_conn last{};
-        if (kal_net_connect(&at, &last) == kal_ok) kal_net_close(last);
+        const auto last = kal::link::connect(kal::link::stream, kal::link::at(at));
+        if (last.e == kal_ok) kal::link::close(last.l);
     });
 
     long opened = 0, stale = 0, short_reads = 0;
@@ -86,16 +88,16 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
             if (kal_fs_open(dir, kName, sizeof kName - 1, kal::fs::open::read.bits, &f) != kal_ok) continue;
             ++opened;
             char buf[32]{};
-            const kal_intptr n = kal_stream_read(kal_fs_stream(f), buf, sizeof buf);
+            const kal_intptr n = kal_stream_read(kal::fs::stream_of(f), buf, sizeof buf);
             if (n < 0) ++stale;
             else if (n != 16 || std::memcmp(buf, kText, 16) != 0) ++short_reads;
-            kal_fs_close_file(f);
+            kal::fs::close(f);
         }
     }
     stop.store(true, std::memory_order_relaxed);
     connecting.join();
     accepting.join();
-    kal_net_close_listener(lis);
+    kal::link::close(lis);
 
     expect(gt(opened, 0L));
     expect(gt(served.load(), 0L)) << "no connection was closed beside the opens; the test measured nothing";
@@ -106,17 +108,17 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
     // and is not a transfer upon standard input.
     kal_file f{};
     expect(fatal(kal_fs_open(dir, kName, sizeof kName - 1, kal::fs::open::read.bits, &f) == kal_ok));
-    kal_fs_close_file(f);
+    kal::fs::close(f);
     char one = 0;
-    expect(eq(kal_stream_read(kal_fs_stream(f), &one, 1), static_cast<kal_intptr>(-kal_err_invalid)));
+    expect(eq(kal_stream_read(kal::fs::stream_of(f), &one, 1), static_cast<kal_intptr>(-kal_err_invalid)));
     // And a second release of it closes nothing: the number may already be
     // another's.
     kal_file g{};
     expect(fatal(kal_fs_open(dir, kName, sizeof kName - 1, kal::fs::open::read.bits, &g) == kal_ok));
-    kal_fs_close_file(f);
+    kal::fs::close(f);
     char buf[32]{};
-    expect(eq(kal_stream_read(kal_fs_stream(g), buf, sizeof buf), static_cast<kal_intptr>(16)));
-    kal_fs_close_file(g);
+    expect(eq(kal_stream_read(kal::fs::stream_of(g), buf, sizeof buf), static_cast<kal_intptr>(16)));
+    kal::fs::close(g);
 
     kal_fs_remove(dir, kName, sizeof kName - 1);
 }};

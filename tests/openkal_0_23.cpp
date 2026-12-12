@@ -55,7 +55,7 @@ int start(const char* errand, const kal_preopen* grants, kal_uintptr n, kal_uint
         return -1;
     int status = -1, terminated = 0;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     return terminated ? -2 : status;
 }
 }  // namespace
@@ -67,7 +67,7 @@ child read_granted{"read", [](std::vector<std::string>) -> int {
     if (kal_fs_preopen(0, &d, nullptr, 0, &l) != kal_ok) kal_exit(51);
     kal_file f{};
     if (kal_fs_open(d, "present.txt", 11, kal::fs::open::read.bits, &f) != kal_ok) kal_exit(52);
-    kal_fs_close_file(f);
+    kal::fs::close(f);
     kal_node_info i{}; i.self_size = sizeof i;
     kal_fs_info(d, "absent.txt", 10, 0, kal::fs::field::kind, &i);
     kal_exit(0);
@@ -137,8 +137,8 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
     check(kal_fs_dir_attenuate(dir, &rights, &rd) == kal_ok, "the directory is attenuated, recorded");
     const kal_preopen grant{ rd, "/granted", 8 };
     check(start("read", &grant, 1, 0) == 0, "a program granted the recorded handle reads through it");
-    kal_fs_close_dir(rd);
-    kal_fs_close_file(rec);
+    kal::fs::close(rd);
+    kal::fs::close(rec);
     char buf[4096] = {};
     std::snprintf(path, sizeof path, "%s/record", g_dir);
     const int fd = ::open(path, O_RDONLY);

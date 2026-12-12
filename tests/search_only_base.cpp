@@ -43,9 +43,9 @@ UTest search_only_base_test{"search_only_base", [] {
     kal_file f{};
     check(kal::fs::open_file(d, "inside", 6, kal::fs::open::write | kal::fs::open::create, &f) == kal_ok,
           "a file is created in it");
-    kal_stream_write(kal_fs_stream(f), "x", 1);
-    kal_fs_close_file(f);
-    kal_fs_close_dir(d);
+    kal_stream_write(kal::fs::stream_of(f), "x", 1);
+    kal::fs::close(f);
+    kal::fs::close(d);
 
     check(::chmod("okl_search_only", 0111) == 0, "the directory loses its read right");
 
@@ -56,8 +56,8 @@ UTest search_only_base_test{"search_only_base", [] {
     check(kal::fs::open_file(s, "inside", 6, kal::fs::open::read, &g) == kal_ok,
           "a name beneath it resolves");
     char c = 0;
-    check(kal_stream_read(kal_fs_stream(g), &c, 1) == 1 && c == 'x', "the file beneath it reads");
-    kal_fs_close_file(g);
+    check(kal_stream_read(kal::fs::stream_of(g), &c, 1) == 1 && c == 'x', "the file beneath it reads");
+    kal::fs::close(g);
 
     // A program is started IN it: the base it is resolved under is the root
     // preopen, and its working directory is the search-only directory.
@@ -70,7 +70,7 @@ UTest search_only_base_test{"search_only_base", [] {
     if (rc == kal_ok) {
         int status = -1, terminated = -1;
         kal_process_wait(p, &status, &terminated);
-        kal_process_close(p);
+        kal::process::close(p);
         check(terminated == 0 && status == 0, "the program ran to completion");
     }
 
@@ -79,7 +79,7 @@ UTest search_only_base_test{"search_only_base", [] {
         check(kal_fs_list_begin(s, &iter) == kal_err_permission,
               "listing it is what the missing read right refuses");
     }
-    kal_fs_close_dir(s);
+    kal::fs::close(s);
     ::chmod("okl_search_only", 0755);
     ::unlink("okl_search_only/inside");
     ::rmdir("okl_search_only");

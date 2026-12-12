@@ -7,9 +7,9 @@
 // a pseudo-terminal that is the controlling terminal of a session this test
 // makes, because the suite has no terminal to give.
 //
-// A CHANNEL ACROSS A START (clause 7.22): one end placed where a stream goes is
-// taken back by the started program as the channel it is, and a stream sent on it
-// reaches that program, which answers through it.
+// A MESSAGE LINK ACROSS A START (clause 7.22; openkal.channel until openkal 0.27):
+// one end placed where a stream goes is taken back by the started program as the
+// link it is, and a stream sent on it reaches that program, which answers through it.
 //
 // A PROGRAM WITHOUT A CONTROLLING TERMINAL (clause 7.21): it leads a session of
 // its own and cannot open the terminal by name; a terminal among its streams, a
@@ -27,7 +27,7 @@ import openkal.env;
 import openkal.fs;
 import openkal.process;
 import openkal.stream;
-import openkal.channel;
+import openkal.link;
 import openkal.version;
 import mcpplibs.mtest;
 
@@ -68,7 +68,7 @@ int start(const char* role, kal_uintptr flags, kal_job* unit, const kal_spawn_st
 int finish(kal_process p) {
     int status = -1, terminated = 0;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     return terminated ? -1 : status;
 }
 
@@ -99,7 +99,7 @@ child fg_driver{"fg-driver", [](std::vector<std::string>) {
     if (::tcgetpgrp(0) == ::getpgrp()) return 14;   // and it was not given back by itself
     if (kal_process_job_foreground(kal_stream{0}, nullptr) != kal_ok) return 15;
     if (::tcgetpgrp(0) != ::getpgrp()) return 16;   // taken back
-    kal_process_job_close(unit);
+    kal::process::close(unit);
 
     // Given to a unit with a running member, it is not taken back from it.
     kal_job running{};
@@ -115,7 +115,7 @@ child fg_driver{"fg-driver", [](std::vector<std::string>) {
     finish(q);
     if (kal_process_job_foreground(kal_stream{0}, nullptr) != kal_ok) return 22;
     if (::tcgetpgrp(0) != ::getpgrp()) return 23;
-    kal_process_job_close(running);
+    kal::process::close(running);
     return 0;
 }};
 
@@ -127,27 +127,26 @@ child no_tty{"no-tty", [](std::vector<std::string>) {
     return 0;
 }};
 
-// Takes its input as a channel, receives a stream with a message, and writes the
-// answer through the stream it was given.
+// Takes its input as a message link, receives a stream with a message, and writes
+// the answer through the stream it was given.
 child channel_echo{"channel-echo", [](std::vector<std::string>) {
-    kal_channel ch{};
-    if (kal_channel_adopt(kal_stdin(), &ch) != kal_ok) return 41;
+    const auto ch = kal::link::adopt(kal_stdin(), kal::link::messages_with_handles);
+    if (ch.e != kal_ok) return 41;
     char buf[16];
-    kal_carried got[1]{};
-    kal_uintptr len = 0, count = 0;
-    if (kal_channel_receive(ch, buf, sizeof buf, &len, got, 1, &count) != kal_ok) return 42;
-    if (len != 4 || count != 1 || got[0].kind != kal::channel::carry_stream) return 43;
-    const kal_stream answer{ got[0].h };
-    if (kal_stream_write(answer, "pong", 4) != 4) return 44;
-    kal_process_channel_close(answer);
-    kal_channel_close(ch);
+    kal_handle got[1]{};
+    kal_message m{ sizeof(kal_message), buf, sizeof buf, got, 1 };
+    if (kal_link_receive(ch.l, &m) != kal_ok) return 42;
+    if (m.len != 4 || m.count != 1 || got[0].kind != kal::kind::stream_owned) return 43;
+    if (kal_stream_write(kal_stream_of(got[0]), "pong", 4) != 4) return 44;
+    kal_close(got[0]);
+    kal::link::close(ch.l);
     return 0;
 }};
 
 UTest openkal_0_27_test{"openkal_0_27", [] {
     if (!name_self()) { fail("the program's own image is named"); return; }
-    expect((kal_process_props() & kal::process::foreground.bits) != 0) << "KAL_PROCESS_PROP_FOREGROUND is claimed";
-    expect((kal_process_props() & kal::process::no_terminal.bits) != 0) << "KAL_PROCESS_PROP_NO_TERMINAL is claimed";
+    expect((kal_props(kal::iface::process.bits) & kal::process::foreground.bits) != 0) << "KAL_PROCESS_PROP_FOREGROUND is claimed";
+    expect((kal_props(kal::iface::process.bits) & kal::process::no_terminal.bits) != 0) << "KAL_PROCESS_PROP_NO_TERMINAL is claimed";
 
     // A session whose controlling terminal is a pseudo-terminal, led by the driver.
     const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
@@ -177,28 +176,31 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
 
     // A channel across a start.
     {
-        expect(kal::provides(kal::iface::channel)) << "openkal.channel is provided";
-        expect((kal_process_props() & kal::process::unit_held.bits) == 0)
+        expect(kal::provides(kal::iface::link)) << "openkal.link is provided";
+        expect((kal_props(kal::iface::process.bits) & kal::process::unit_held.bits) == 0)
             << "a unit is a process group here, which a member may leave: KAL_PROCESS_PROP_UNIT_HELD is not claimed";
-        kal_channel a{}, b{};
-        expect(fatal(kal_channel_pair(&a, &b) == kal_ok)) << "a pair is made";
-        const kal_spawn_streams given{ kal_channel_stream(b), {0}, {0} };
+        const auto pair = kal::link::pair(kal::link::messages_with_handles);
+        expect(fatal(pair.e == kal_ok)) << "a pair is made";
+        const kal_link a = pair.a, b = pair.b;
+        const kal_spawn_streams given{ kal::link::stream_of(b), {0}, {0} };
         kal_process q{};
         expect(fatal(start("channel-echo", (kal::process::null_out_flag | kal::process::null_err_flag).bits,
-                           nullptr, &given, q) == kal_ok)) << "a program is started with a channel for its input";
-        kal_channel_close(b);
+                           nullptr, &given, q) == kal_ok)) << "a program is started with a link for its input";
+        kal::link::close(b);
         kal_stream mine{}, theirs{};
-        expect(fatal(kal_process_channel(&mine, &theirs) == kal_ok));
-        const kal_carried sent{ kal::channel::carry_stream, theirs.h };
-        expect(kal_channel_send(a, "ping", 4, &sent, 1) == kal_ok) << "a stream is sent to it on the channel";
-        kal_process_channel_close(theirs);
+        expect(fatal(kal_process_pipe(&mine, &theirs) == kal_ok));
+        kal_handle sent{ kal::kind::stream_owned, theirs.h };
+        kal_message m{ sizeof(kal_message), const_cast<char*>("ping"), 4, &sent, 1 };
+        kal_uintptr wrote = 0;
+        expect(kal_link_send(a, &m, &wrote) == kal_ok) << "a stream is sent to it on the link";
+        kal::process::close_pipe(theirs);
         char answer[8] = {};
         const kal_intptr n = kal_stream_read(mine, answer, sizeof answer);
         expect(n == 4 && std::string(answer, 4) == "pong")
-            << "the started program took its input as the channel and answered through the stream it received";
+            << "the started program took its input as the link and answered through the stream it received";
         expect(finish(q) == 0) << "and it ended well";
-        kal_process_channel_close(mine);
-        kal_channel_close(a);
+        kal::process::close_pipe(mine);
+        kal::link::close(a);
     }
 
     // Without a controlling terminal.
@@ -216,7 +218,7 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
         kal_process q{};
         expect(start("no-tty", kal::process::no_terminal_flag.bits | kNulls, &joined, nullptr, q) == kal_err_invalid)
             << "and may not join one that exists";
-        kal_process_job_close(made);
+        kal::process::close(made);
     }
     kal_job unit{};
     expect(start("no-tty", (kal::process::no_terminal_flag | kal::process::foreground_flag).bits | kNulls, &unit,

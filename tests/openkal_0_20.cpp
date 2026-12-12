@@ -77,7 +77,7 @@ UTest openkal_0_20_test{"openkal_0_20", [] {
         int out_of_order = 0;
         unsigned char chunk[251];
         for (;;) {
-            const kal_intptr n = kal_stream_read(kal_fs_stream(f), chunk, sizeof chunk);
+            const kal_intptr n = kal_stream_read(kal::fs::stream_of(f), chunk, sizeof chunk);
             if (n <= 0) break;
             for (kal_intptr k = 0; k < n; ++k) if (chunk[k] != byte_at(seen + static_cast<kal_u64>(k))) ++out_of_order;
             seen += static_cast<kal_u64>(n);
@@ -88,7 +88,7 @@ UTest openkal_0_20_test{"openkal_0_20", [] {
         int bad = 0;
         for (const auto& x : r) bad += x.bad;
         check(bad == 0, "every read at an offset reads the bytes at that offset");
-        kal_fs_close_file(f);
+        kal::fs::close(f);
         kal_fs_remove(here, kName, sizeof kName - 1);
     }
     {
