@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-linux"
-version     = "0.27.5"
+version     = "0.27.6"
 description = "The reference implementation of openkal for Linux, written on the kernel's own system-call interface so that it can be placed beneath a C library as well as above one."
 license     = "Apache-2.0"
 
@@ -70,8 +70,8 @@ provides-interfaces = [
 
 [dependencies]
 # Every patch release of the specification's minor version from the one that
-# declares openkal.channel (0.26.3), which this package provides (clause 8).
-openkal = "^0.26.3"
+# declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
+openkal = "^0.26.4"
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package

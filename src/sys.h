@@ -964,6 +964,11 @@ enum : okl_u32 {
     t_isig = 0000001u, t_icanon = 0000002u, t_echo = 0000010u, t_iexten = 0100000u,
 };
 enum : okl_u32 { t_ixon = 0002000u };
+// `t_opost' is the mechanism by which this kernel alters output on its way (with
+// `onlcr', every line feed written becomes a carriage return and a line feed);
+// KAL_TERM_PASS_OUTPUT (openkal 0.26.4) is it off, every other output flag left
+// as it was found.
+enum : okl_u32 { t_opost = 0000001u };
 // `t_istrip', `t_inlcr', `t_igncr' and `t_icrnl' are the mechanisms by which
 // this kernel alters input on its way: clearing the high bit, rewriting a line
 // feed into a carriage return, discarding a carriage return, and rewriting a

@@ -94,5 +94,26 @@ UTest conformance_terminal_test{"conformance_terminal", [] {
     check(deliver(master, s, "ab\r\n", 4, line) == 4 && line[2] == 0x0d && line[3] == 0x0a,
           "with line assembly on, the carriage return is part of the line");
 
+    // WHAT IS WRITTEN (openkal 0.26.4), observed as the byte the other side
+    // reads. As the kernel makes a terminal, a line feed written arrives as a
+    // carriage return and a line feed; with the position, as the line feed alone.
+    {
+        const kal_uintptr pass = kal::terminal::pass_output.bits;
+        check(kal_terminal_set_mode(s, kRaw) == kal_ok && kal_terminal_get_mode(s, &m) == kal_ok &&
+                  (m & pass) == 0,
+              "a terminal that rewrites a line feed reads as altering output");
+        unsigned char out[4] = {};
+        check(kal::write(s, "\n", 1) == 1 && read(master, out, sizeof out) == 2 && out[0] == 0x0d && out[1] == 0x0a,
+              "a line feed written is altered as the position says");
+        check(kal_terminal_set_mode(s, kRaw | pass) == kal_ok && kal_terminal_get_mode(s, &m) == kal_ok &&
+                  (m & pass) != 0,
+              "the output position reads as set once established");
+        check(kal::write(s, "\n", 1) == 1 && read(master, out, sizeof out) == 1 && out[0] == 0x0a,
+              "a line feed written arrives as it was written");
+        termios t{};
+        tcgetattr(slave, &t);
+        check((t.c_oflag & ONLCR) != 0, "the flags output processing governs are kept for when it is on again");
+    }
+
     close(slave); close(master);
 }};
