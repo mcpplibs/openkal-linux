@@ -37,6 +37,7 @@ kal_uintptr mode_of(const okl::ktermios& t) {
     if ((t.lflag & (okl::t_isig | okl::t_iexten)) == 0 &&
         (t.iflag & okl::t_ixon) == 0)   m |= KAL_TERM_PASS_CONTROL;
     if ((t.iflag & kAlters) == 0)       m |= KAL_TERM_PASS_INPUT;
+    if ((t.oflag & okl::t_opost) == 0)  m |= KAL_TERM_PASS_OUTPUT;
     // A terminal of this kernel is an emulator's or a console's, and both obey
     // ECMA-48 whatever is asked (0.17): the position is reported set, and a
     // request to clear it is ignored, as the declaration says.
@@ -109,6 +110,14 @@ int kal_terminal_set_mode(kal_stream s, kal_uintptr mode) {
     if (((mode ^ in_effect) & KAL_TERM_PASS_INPUT) != 0) {
         if ((mode & KAL_TERM_PASS_INPUT) != 0) t.iflag &= ~kAlters;
         else                                   t.iflag |=  okl::t_icrnl;
+    }
+
+    // What is written, by the same rule (openkal 0.26.4): one flag turns the
+    // kernel's processing of output off, and every flag it governs is kept for
+    // when it is turned on again.
+    if (((mode ^ in_effect) & KAL_TERM_PASS_OUTPUT) != 0) {
+        if ((mode & KAL_TERM_PASS_OUTPUT) != 0) t.oflag &= ~okl::t_opost;
+        else                                    t.oflag |=  okl::t_opost;
     }
 
     // AND A MODE IS NOT A WAY TO END THE INPUT. With line assembly off, how

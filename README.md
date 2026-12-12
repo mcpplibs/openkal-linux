@@ -5,11 +5,20 @@ for Linux, written on the kernel's own system-call interface.
 
 ```toml
 [dependencies]
-openkal = "0.26.3"
+openkal = "0.26.4"
 
 [target.'cfg(os = "linux")'.dependencies]
-openkal-linux = "0.27.5"
+openkal-linux = "0.27.6"
 ```
+
+## What 0.27.6 adds (openkal 0.26.4)
+
+`KAL_TERM_PASS_OUTPUT`: what a program writes reaches the display as written. The kernel's
+processing of output (`OPOST`) is off while the position is set, and every flag it governs
+(`ONLCR` among them) is kept for when it is on again; the mode word reports it from the same
+flag. A session that relays the terminal its command runs on needs it: a program drawing the
+whole screen moves the cursor down with a lone line feed, which `ONLCR` turned into a move to the
+next line's start. The terminal suite observes the byte through a pseudo terminal.
 
 ## What 0.27.5 adds (openkal 0.26.3)
 
