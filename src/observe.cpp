@@ -531,7 +531,7 @@ extern "C" void okl_sample_handler(int, void*, void* uc) { sample(uc); }
 
 extern "C" {
 
-kal_uintptr kal_debug_props(void) { return KAL_DEBUG_PROP_FAULT_REPORT; }
+kal_uintptr okl_debug_props(void) { return KAL_DEBUG_PROP_FAULT_REPORT; }
 
 // AN ADDRESS NAMED (0.23 for a program of this environment): the mapping that
 // holds it, and the symbol table of its file --- the program's, a library's,
@@ -556,7 +556,7 @@ int  kal_prof_active(void) { return 0; }
 int  kal_prof_counter(const char*, kal_uintptr, const volatile kal_u64*) { return kal_ok; }
 void kal_prof_mark(const char*, kal_uintptr, int) {}
 
-kal_uintptr kal_prof_props(void) { return KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES; }
+kal_uintptr okl_prof_props(void) { return KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES; }
 
 // SAMPLES: the processor-time timer of the whole program (ITIMER_PROF), whose
 // signal the kernel delivers to the context that is using the time, and the

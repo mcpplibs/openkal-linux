@@ -772,7 +772,7 @@ int kal_secret_open(kal_secret_store* out) {
     return kal_err_no_memory;
 }
 
-void kal_secret_close(kal_secret_store s) {
+void okl_secret_close(kal_secret_store s) {
     slot* sl = held(s);
     if (sl == nullptr) return;
     // The session ends with the connection; the service closes it then.

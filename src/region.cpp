@@ -119,7 +119,7 @@ void kal_region_release(void* addr, kal_uintptr size) {
     okl::sys(okl::nr_munmap, reinterpret_cast<okl_long>(addr), static_cast<okl_long>(size));
 }
 
-kal_uintptr kal_region_props(void) {
+kal_uintptr okl_region_props(void) {
     return strict() ? 0u : KAL_REGION_PROP_OVERCOMMIT;
 }
 

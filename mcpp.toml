@@ -56,7 +56,7 @@ provides-interfaces = [
     "openkal.task",
     "openkal.exec",
     "openkal.terminal",
-    "openkal.net",
+    "openkal.link",
     "openkal.datagram",
     "openkal.space",
     "openkal.timeout",
@@ -65,13 +65,12 @@ provides-interfaces = [
     "openkal.prof",
     "openkal.debug",
     "openkal.secret",
-    "openkal.channel",
 ]
 
 [dependencies]
 # Every patch release of the specification's minor version from the one that
 # declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
-openkal = "^0.26.4"
+openkal = { path = "../openkal" }   # 0.27.0 while it is developed; its version once released
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package

@@ -552,6 +552,16 @@ int kal_fs_open_dir(kal_dir base, const char* name, kal_uintptr len, kal_dir* ou
 
 int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
                 kal_uintptr flags, kal_file* out) {
+    // A file with no name (openkal 0.27): this kernel's anonymous memory file, read, written, sized
+    // and mapped as any file; `base' and `name' are not consulted.
+    if (flags & KAL_OPEN_ANONYMOUS) {
+        if (out == nullptr || len != 0) return kal_err_invalid;
+        const char tag[] = "openkal";
+        const okl_long r = okl::sys(okl::nr_memfd_create, reinterpret_cast<okl_long>(tag), 1 /* MFD_CLOEXEC */);
+        if (okl::failed(r)) return okl::translate(r);
+        out->h = okl::pack(static_cast<int>(r));
+        return kal_ok;
+    }
     const int b = okl::unpack(base.h);
     if (b < 0 || out == nullptr) return kal_err_invalid;
     okl::accepted_name t(name, len); if (!t.ok) return kal_err_invalid;
@@ -586,7 +596,7 @@ int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
     return kal_ok;
 }
 
-void kal_fs_close_dir(kal_dir d) {
+void okl_fs_close_dir(kal_dir d) {
     const int fd = okl::unpack(d.h);
     if (fd < 0) return;
     // Before the close, because after it the number may already name another
@@ -596,13 +606,13 @@ void kal_fs_close_dir(kal_dir d) {
     okl::release(d.h);
 }
 
-void kal_fs_close_file(kal_file f) { okl::release(f.h); }
+void okl_fs_close_file(kal_file f) { okl::release(f.h); }
 
 // A file's stream is the file. The descriptor is what openkal.stream's handle
 // holds on this implementation, so no conversion is required and none is
 // performed: the two interfaces agree because both are descriptor-shaped here,
 // which is a property of this implementation and not of the specification.
-kal_stream kal_fs_stream(kal_file f) {
+kal_stream okl_fs_stream(kal_file f) {
     return kal_stream{ okl::stream_word(f.h) };
 }
 

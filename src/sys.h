@@ -124,6 +124,8 @@ enum : okl_long {
     nr_setsockopt = 54, nr_pipe2 = 293,
     // openkal 0.26.3: openkal.channel
     nr_socketpair = 53, nr_sendmsg = 46, nr_recvmsg = 47, nr_getsockopt = 55,
+    // openkal 0.27: a file with no name (KAL_OPEN_ANONYMOUS)
+    nr_memfd_create = 319,
     // openkal.timeout. ppoll and not poll: the bound is stated in nanoseconds
     // and poll takes milliseconds, so poll could not express a bound finer than
     // the granularity this implementation reports.
@@ -298,6 +300,8 @@ enum : okl_long {
     nr_setsockopt = 208, nr_pipe2 = 59,
     // openkal 0.26.3: openkal.channel
     nr_socketpair = 199, nr_sendmsg = 211, nr_recvmsg = 212, nr_getsockopt = 209,
+    // openkal 0.27: a file with no name (KAL_OPEN_ANONYMOUS)
+    nr_memfd_create = 279,
     // openkal.timeout. This architecture has no `poll' at all, only `ppoll',
     // which is a second reason the bound is expressed through the latter.
     nr_ppoll = 73,
@@ -403,6 +407,8 @@ enum : okl_long {
     nr_setsockopt = 366, nr_pipe2 = 331,
     // openkal 0.26.3: openkal.channel
     nr_socketpair = 360, nr_sendmsg = 370, nr_recvmsg = 372, nr_getsockopt = 365,
+    // openkal 0.27: a file with no name (KAL_OPEN_ANONYMOUS)
+    nr_memfd_create = 356,
     nr_ppoll = 414,
     nr_renameat2 = 353, nr_pidfd_open = 434, nr_waitid = 284,
     nr_rt_sigprocmask = 175,

@@ -135,12 +135,12 @@ kal_intptr kal_datagram_recv_from(kal_datagram d, void* buf, kal_uintptr len,
     }
 }
 
-void kal_datagram_close(kal_datagram d) { okl::release(d.h); }
+void okl_datagram_close(kal_datagram d) { okl::release(d.h); }
 
 // Broadcast is not claimed. The kernel provides it only after SO_BROADCAST has
 // been set, and this interface has no operation that would set it; a word
 // claiming a facility no operation reaches is the disagreement clause 6.2 exists
 // to prevent.
-kal_uintptr kal_datagram_props(void) { return KAL_DGRAM_PROP_IPV6; }
+kal_uintptr okl_datagram_props(void) { return KAL_DGRAM_PROP_IPV6; }
 
 }  // extern "C"

@@ -1,7 +1,7 @@
 #include "sys.h"
 #include "handle.h"
 #include "endpoint.h"
-#include <openkal/net.h>
+#include <openkal/link.h>
 
 namespace okl {
 kal_uintptr volume_props_of(int fd);   // fs.cpp
@@ -11,7 +11,7 @@ int local_address(kal_dir base, const char* name, kal_uintptr len, unsigned char
 // openkal.net upon the kernel's socket calls.
 //
 // A CONNECTION IS AN OWNED HANDLE AND THE STREAM IS BORROWED FROM IT, exactly as
-// kal_file and kal_fs_stream are here. The owned handle carries a generation so
+// kal_file and okl_fs_stream are here. The owned handle carries a generation so
 // that a released one stops being valid, which clause 7.2 requires; the stream
 // it yields is the bare descriptor, because that is what openkal.stream's
 // transfer operations take. The interface was changed to this shape after the
@@ -24,8 +24,8 @@ namespace {
 // generation makes a released handle stop being valid, which clause 7.2
 // requires and which a bare descriptor could not provide: the kernel reuses the
 // lowest free number, so a stale word would name whatever was opened next.
-int fd_of(kal_net_conn c)     { return okl::unpack(c.h); }
-int fd_of(kal_net_listener l) { return okl::unpack(l.h); }
+int fd_of(kal_link c)     { return okl::unpack(c.h); }
+int fd_of(kal_listener l) { return okl::unpack(l.h); }
 
 int report_address(okl_long call, int fd, kal_endpoint* out) {
     if (out == nullptr) return kal_err_invalid;
@@ -42,7 +42,7 @@ int report_address(okl_long call, int fd, kal_endpoint* out) {
 
 extern "C" {
 
-int kal_net_connect(const kal_endpoint* to, kal_net_conn* out) {
+int okl_net_connect(const kal_endpoint* to, kal_link* out) {
     if (to == nullptr || out == nullptr) return kal_err_invalid;
     const okl_long family = okl::family_of(*to);
     if (family < 0) return kal_err_invalid;
@@ -72,7 +72,7 @@ int kal_net_connect(const kal_endpoint* to, kal_net_conn* out) {
     return kal_ok;
 }
 
-int kal_net_listen(const kal_endpoint* local, kal_net_listener* out) {
+int okl_net_listen(const kal_endpoint* local, kal_listener* out) {
     if (local == nullptr || out == nullptr) return kal_err_invalid;
     const okl_long family = okl::family_of(*local);
     if (family < 0) return kal_err_invalid;
@@ -116,7 +116,7 @@ int kal_net_listen(const kal_endpoint* local, kal_net_listener* out) {
     return kal_ok;
 }
 
-int kal_net_accept(kal_net_listener l, kal_net_conn* out) {
+int okl_net_accept(kal_listener l, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
     const int fd = fd_of(l);
     if (fd < 0) return kal_err_invalid;
@@ -167,7 +167,7 @@ int okl::local_address(kal_dir base, const char* name, kal_uintptr len,
 
 extern "C" {
 
-int kal_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_net_listener* out) {
+int okl_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_listener* out) {
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
@@ -187,7 +187,7 @@ int kal_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_net_l
     return kal_ok;
 }
 
-int kal_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_net_conn* out) {
+int okl_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
@@ -210,27 +210,27 @@ int kal_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_net_
     return kal_ok;
 }
 
-kal_stream kal_net_stream(kal_net_conn c) {
-    // The bare descriptor, for the reason kal_fs_stream gives: openkal.stream's
+kal_stream okl_net_stream(kal_link c) {
+    // The bare descriptor, for the reason okl_fs_stream gives: openkal.stream's
     // operations take whatever the environment's transfer calls take, and a
     // packed word is not that. It carries its type, so a handle crossing
     // between two interfaces is not a word either of them has to interpret.
     return kal_stream{ okl::stream_word(c.h) };
 }
 
-int kal_net_peer(kal_net_conn c, kal_endpoint* out) {
+int okl_net_peer(kal_link c, kal_endpoint* out) {
     return report_address(okl::nr_getpeername, fd_of(c), out);
 }
 
-int kal_net_local(kal_net_conn c, kal_endpoint* out) {
+int okl_net_local(kal_link c, kal_endpoint* out) {
     return report_address(okl::nr_getsockname, fd_of(c), out);
 }
 
-int kal_net_listener_local(kal_net_listener l, kal_endpoint* out) {
+int okl_net_listener_local(kal_listener l, kal_endpoint* out) {
     return report_address(okl::nr_getsockname, fd_of(l), out);
 }
 
-int kal_net_shutdown(kal_net_conn c, int direction) {
+int okl_net_shutdown(kal_link c, int direction) {
     const int fd = fd_of(c);
     if (fd < 0) return kal_err_invalid;
 
@@ -251,14 +251,14 @@ int kal_net_shutdown(kal_net_conn c, int direction) {
     return kal_ok;
 }
 
-void kal_net_close(kal_net_conn c) { okl::release(c.h); }
+void okl_net_close(kal_link c) { okl::release(c.h); }
 
-void kal_net_close_listener(kal_net_listener l) { okl::release(l.h); }
+void okl_net_close_listener(kal_listener l) { okl::release(l.h); }
 
 // Both positions hold on this kernel. IPv6 is configurable out of a build, but
 // the socket call then reports it at the point of the attempt, and a word that
 // claimed less than the kernel offers would withhold a facility a caller could
 // have used.
-kal_uintptr kal_net_props(void) { return KAL_NET_PROP_IPV6 | KAL_NET_PROP_HALFCLOSE; }
+kal_uintptr okl_net_props(void) { return KAL_LINK_PROP_IPV6 | KAL_LINK_PROP_HALFCLOSE; }
 
 }  // extern "C"

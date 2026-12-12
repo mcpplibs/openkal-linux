@@ -109,13 +109,13 @@ kal_intptr kal_timeout_write(kal_stream s, const void* buf, kal_uintptr len, kal
 // A stream is borrowed and carries no generation. The four call sites divide
 // exactly along that line, and the two that were wrong were the two that had a
 // borrowed handle in hand.
-int kal_timeout_accept(kal_net_listener l, kal_u64 ns, kal_net_conn* out) {
+int kal_timeout_accept(kal_listener l, kal_u64 ns, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
     const int fd = okl::unpack(l.h);
     if (fd < 0) return kal_err_invalid;
 
     if (const int rc = await(fd, okl::poll_in, ns); rc != kal_ok) return rc;
-    return kal_net_accept(l, out);
+    return kal_link_accept(l, out);   // a stream or a message listener (openkal 0.27)
 }
 
 kal_intptr kal_timeout_recv_from(kal_datagram d, void* buf, kal_uintptr len,
@@ -137,7 +137,7 @@ int kal_timeout_wait_process(kal_process p, kal_u64 ns, int* status, int* termin
     // there is none, the loop below remains --- `wait4' either blocks or does
     // not wait at all, and a handler for SIGCHLD would take a facility away
     // from the program above. Either way the program is not collected here;
-    // `kal_process_close' collects it, as after `kal_process_wait'.
+    // `okl_process_close' collects it, as after `kal_process_wait'.
     const okl_long fd = okl::sys(okl::nr_pidfd_open, pid, 0);
     constexpr okl_u64 interval_ns = 1000000ull;   // one millisecond, without a descriptor
     okl_u64 waited = 0;

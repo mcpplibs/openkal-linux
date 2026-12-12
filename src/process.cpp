@@ -1141,12 +1141,12 @@ int kal_process_spawn(const kal_spawn* how,
 // be handed. The pair must therefore be made of whatever the environment carries
 // across a spawn, which here is a descriptor.
 //
-// BOTH ENDS ARE OWNED AND BOTH ARE RELEASED THROUGH kal_process_channel_close.
+// BOTH ENDS ARE OWNED AND BOTH ARE RELEASED THROUGH okl_pipe_close.
 // A parent that does not release the far end after the spawn never observes the
 // end of input on its own --- the classic deadlock of this arrangement, and the
 // reason the release is declared beside the operation rather than left to
 // openkal.stream, which has no release at all.
-int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
+int kal_process_pipe(kal_stream* mine, kal_stream* theirs) {
     if (mine == nullptr || theirs == nullptr) return kal_err_invalid;
 
     int fds[2] = { -1, -1 };
@@ -1160,14 +1160,14 @@ int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
 
     // THE STREAMS ARE BARE DESCRIPTORS AND NOT PACKED HANDLES, because
     // openkal.stream's transfer operations take what the environment takes.
-    // kal_fs_stream reports a file's stream the same way and for the same
+    // okl_fs_stream reports a file's stream the same way and for the same
     // reason.
     *mine   = kal_stream{ static_cast<kal_uintptr>(fds[0]) };   // the reading end
     *theirs = kal_stream{ static_cast<kal_uintptr>(fds[1]) };   // the writing end
     return kal_ok;
 }
 
-void kal_process_channel_close(kal_stream s) {
+void okl_pipe_close(kal_stream s) {
     // A bare descriptor, so there is no generation to retire. The standard
     // streams are borrowed and are numbered 0, 1 and 2; closing one of those
     // through this operation would take a stream away from the whole program,
@@ -1183,7 +1183,7 @@ int kal_process_wait(kal_process h, int* status, int* terminated_by_environment)
     if (handle_kind(h) == kind_self) return kal_err_invalid;
     if (handle_kind(h) == kind_opened || handle_kind(h) == kind_observed) return kal_err_not_supported;
     // NOT COLLECTED HERE (0.21): the program is waited for and left in the
-    // kernel's record until `kal_process_close', so that what it used --- its
+    // kernel's record until `okl_process_close', so that what it used --- its
     // peak memory, which the record keeps --- can still be asked about. A
     // program ended by its unit's limit is told apart by the unit (openkal 0.20).
     bool ended = false;
@@ -1295,11 +1295,11 @@ int kal_process_job_terminate(kal_job j) {
 // so there is no handle to close --- and the operation exists so that a caller
 // need not know that. Where the unit IS a resource, releasing it must still not
 // end its members; the interface says so at the declaration.
-void kal_process_job_close(kal_job j) { if (j.h != 0) okl::job_forget(static_cast<okl_long>(j.h)); }
+void okl_job_close(kal_job j) { if (j.h != 0) okl::job_forget(static_cast<okl_long>(j.h)); }
 
 // Releasing the handle does not affect the program. A program that has not been
 // waited for continues, and this environment collects it when the caller exits.
-void kal_process_close(kal_process h) {
+void okl_process_close(kal_process h) {
     // A started program that has ended is collected now, which `kal_process_wait'
     // did not do (0.21); one still running continues, as before.
     if (handle_kind(h) == kind_child && h.h != 0) {
@@ -1751,7 +1751,7 @@ int kal_process_end_as_requested(void) {
 // Observation is claimed where a reference can be made (clause 7.18): an
 // environment that hides the boot's name or the space's first program states no
 // origin, so a unit declared there could not be told from another's.
-kal_uintptr kal_process_props(void) {
+kal_uintptr okl_process_props(void) {
     return (units_observable() ? KAL_PROCESS_PROP_JOB_OBSERVE : 0u)
          | KAL_PROCESS_PROP_TERMINATE | KAL_PROCESS_PROP_STREAM_PASSING
          | KAL_PROCESS_PROP_EXIT_STATUS
@@ -1779,7 +1779,7 @@ kal_uintptr kal_process_props(void) {
 // that ever was (/proc/<pid>/status: VmRSS and VmHWM). An ended program that has
 // not been collected keeps its peak in the record the kernel holds until it is
 // collected, and `waitid' with WNOWAIT reads it from there --- which is why
-// `kal_process_wait' leaves the program uncollected and `kal_process_close'
+// `kal_process_wait' leaves the program uncollected and `okl_process_close'
 // collects it (0.21): what it used remains readable while its handle is held.
 //
 // A UNIT IS A PROCESS GROUP, and the kernel records every program's group: the

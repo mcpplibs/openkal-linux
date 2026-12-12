@@ -20,8 +20,8 @@ extern "C" {
 // read as inheritance. An implementation MAY remove the ambiguity for every
 // caller by not answering any stream enquiry with zero, and this one does not:
 // packing these three would make a stream this implementation hands out
-// different in kind from the descriptors `kal_fs_stream` and
-// `kal_process_channel` report, and the interface has no operation that would
+// different in kind from the descriptors `okl_fs_stream` and
+// `kal_process_pipe` report, and the interface has no operation that would
 // unpack it for the caller.
 kal_stream kal_stdin (void) { return kal_stream{0}; }
 kal_stream kal_stdout(void) { return kal_stream{1}; }
