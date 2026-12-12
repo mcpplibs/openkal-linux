@@ -20,7 +20,7 @@
 // would install copies in this program each time.
 #include "sys.h"
 #include "handle.h"
-#include <openkal/link.h>
+#include <openkal/conn.h>
 
 namespace okl {
 int local_address(kal_dir base, const char* name, kal_uintptr len, unsigned char (&addr)[110], okl_long& alen);   // net.cpp
@@ -85,7 +85,7 @@ int descriptor_of(const kal_handle& c) {
             const int fd = okl::unpack(c.h);
             return fd >= 0 && !is_directory(fd) ? fd : -1;
         }
-        case KAL_KIND_LINK: {
+        case KAL_KIND_CONN: {
             const int fd = okl::unpack(c.h);
             return fd >= 0 && is_channel(fd) ? fd : -1;
         }
@@ -108,18 +108,18 @@ kal_uintptr handle_of(kal_uintptr kind, int fd) {
 
 extern "C" {
 
-int okl_channel_pair(kal_link* a, kal_link* b) {
+int okl_channel_pair(kal_conn* a, kal_conn* b) {
     if (a == nullptr || b == nullptr) return kal_err_invalid;
     int fds[2] = { -1, -1 };
     const okl_long r = okl::sys(okl::nr_socketpair, af_unix, sock_seqpacket | sock_cloexec, 0,
                                 reinterpret_cast<okl_long>(fds));
     if (okl::failed(r)) return okl::translate(r);
-    *a = kal_link{ okl::pack(fds[0]) };
-    *b = kal_link{ okl::pack(fds[1]) };
+    *a = kal_conn{ okl::pack(fds[0]) };
+    *b = kal_conn{ okl::pack(fds[1]) };
     return kal_ok;
 }
 
-int okl_channel_send(kal_link c, const void* bytes, kal_uintptr len,
+int okl_channel_send(kal_conn c, const void* bytes, kal_uintptr len,
                      const kal_handle* handles, kal_uintptr count) {
     const int fd = okl::unpack(c.h);
     if (fd < 0 || (len > 0 && bytes == nullptr) || (count > 0 && handles == nullptr)) return kal_err_invalid;
@@ -155,7 +155,7 @@ int okl_channel_send(kal_link c, const void* bytes, kal_uintptr len,
     return okl::failed(r) ? okl::translate(r) : kal_ok;
 }
 
-int okl_channel_receive(kal_link c, void* bytes, kal_uintptr room, kal_uintptr* len,
+int okl_channel_receive(kal_conn c, void* bytes, kal_uintptr room, kal_uintptr* len,
                         kal_handle* handles, kal_uintptr slots, kal_uintptr* count) {
     const int fd = okl::unpack(c.h);
     if (fd < 0 || len == nullptr || count == nullptr || (room > 0 && bytes == nullptr)
@@ -213,7 +213,7 @@ int okl_channel_receive(kal_link c, void* bytes, kal_uintptr room, kal_uintptr* 
     return kal_ok;
 }
 
-void okl_channel_close(kal_link c) {
+void okl_channel_close(kal_conn c) {
     const int fd = okl::unpack(c.h);
     if (fd >= 0) okl::sys(okl::nr_close, fd);
 }
@@ -225,16 +225,16 @@ int okl_channel_limits(kal_uintptr* bytes, kal_uintptr* handles) {
     return kal_ok;
 }
 
-kal_stream okl_channel_stream(kal_link c) {
+kal_stream okl_channel_stream(kal_conn c) {
     const int fd = okl::unpack(c.h);
     return kal_stream{ fd < 0 ? 0u : static_cast<kal_uintptr>(fd) };
 }
 
-int okl_channel_adopt(kal_stream s, kal_link* out) {
+int okl_channel_adopt(kal_stream s, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     const okl_long fd = static_cast<okl_long>(s.h);
     if (fd < 0 || fd >= okl::kMaxDescriptor || !is_channel(static_cast<int>(fd))) return kal_err_invalid;
-    *out = kal_link{ okl::pack(static_cast<int>(fd)) };
+    *out = kal_conn{ okl::pack(static_cast<int>(fd)) };
     return kal_ok;
 }
 
@@ -260,7 +260,7 @@ int okl_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_l
     return kal_ok;
 }
 
-int okl_channel_accept(kal_listener l, kal_link* out) {
+int okl_channel_accept(kal_listener l, kal_conn* out) {
     const int fd = okl::unpack(l.h);
     if (fd < 0 || out == nullptr) return kal_err_invalid;
     for (;;) {
@@ -272,7 +272,7 @@ int okl_channel_accept(kal_listener l, kal_link* out) {
     }
 }
 
-int okl_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
+int okl_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
@@ -298,10 +298,10 @@ void okl_channel_listener_close(kal_listener l) {
     if (fd >= 0) okl::sys(okl::nr_close, fd);
 }
 
-// A STREAM WITH HANDLES BESIDE ITS BYTES (openkal 0.27, KAL_LINK_HANDLES): the stream socket's bytes as
+// A STREAM WITH HANDLES BESIDE ITS BYTES (openkal 0.27, KAL_CONN_HANDLES): the stream socket's bytes as
 // written, the descriptors beside the first byte, no header --- the convention another program's
 // protocol on a local socket uses. A stream, a directory, a file or an owned stream may be conveyed; a
-// link is openkal's own (a message shape carries it).
+// connection is openkal's own (a message shape carries it).
 int okl_stream_send(int fd, const void* bytes, kal_uintptr len, const kal_handle* handles, kal_uintptr count,
                     kal_uintptr* sent) {
     if (fd < 0 || sent == nullptr || (len > 0 && bytes == nullptr) || (count > 0 && handles == nullptr))
@@ -309,7 +309,7 @@ int okl_stream_send(int fd, const void* bytes, kal_uintptr len, const kal_handle
     if (count > kMaxHandles || (count > 0 && len == 0)) return kal_err_invalid;
     int carried[kMaxHandles];
     for (kal_uintptr i = 0; i < count; ++i) {
-        if (handles[i].kind == KAL_KIND_LINK) return kal_err_invalid;
+        if (handles[i].kind == KAL_KIND_CONN) return kal_err_invalid;
         carried[i] = descriptor_of(handles[i]);
         if (carried[i] < 0) return kal_err_invalid;
     }
@@ -373,8 +373,8 @@ int okl_stream_receive(int fd, void* bytes, kal_uintptr room, kal_uintptr* got,
     return kal_ok;
 }
 
-bool okl_is_message_link(int fd) { return is_channel(fd); }
+bool okl_is_message_conn(int fd) { return is_channel(fd); }
 
-kal_uintptr okl_link_max_handles(void) { return kMaxHandles; }
+kal_uintptr okl_conn_max_handles(void) { return kMaxHandles; }
 
 }  // extern "C"

@@ -14,7 +14,7 @@
 import openkal.types;
 import openkal.stream;
 import openkal.terminal;
-import openkal.link;
+import openkal.conn;
 import openkal.datagram;
 import openkal.space;
 import openkal.timeout;
@@ -88,30 +88,30 @@ void terminal_section() {
               "a refused size leaves both outputs untouched");
 }
 
-// openkal.link: a stream reached at an address
+// openkal.conn: a stream reached at an address
 void net_section() {
     const auto want = loopback(0);
-    const auto l = kal::link::listen(kal::link::stream, kal::link::at(want));
+    const auto l = kal::conn::listen(kal::conn::stream, kal::conn::at(want));
     check(l.e == kal_ok, "a listener opens on the loopback address");
     if (l.e != kal_ok) return;
 
-    const auto bound = kal::link::local(l.l);
+    const auto bound = kal::conn::local(l.l);
     check(bound.e == kal_ok && bound.ep.port != 0,
           "a listener opened on port zero reports the port it was given");
-    if (bound.e != kal_ok || bound.ep.port == 0) { kal::link::close(l.l); return; }
+    if (bound.e != kal_ok || bound.ep.port == 0) { kal::conn::close(l.l); return; }
 
-    const auto c = kal::link::connect(kal::link::stream, kal::link::at(loopback(bound.ep.port)));
+    const auto c = kal::conn::open(kal::conn::stream, kal::conn::at(loopback(bound.ep.port)));
     check(c.e == kal_ok, "a connection to the listener is established");
-    if (c.e != kal_ok) { kal::link::close(l.l); return; }
+    if (c.e != kal_ok) { kal::conn::close(l.l); return; }
 
-    const auto a = kal::link::accept(l.l);
+    const auto a = kal::conn::accept(l.l);
     check(a.e == kal_ok, "the listener accepts the connection");
-    if (a.e != kal_ok) { kal::link::close(c.l); kal::link::close(l.l); return; }
+    if (a.e != kal_ok) { kal::conn::close(c.c); kal::conn::close(l.l); return; }
 
     // The streams the two connections own. Borrowed, and released with the
     // connection rather than separately.
-    const auto cs = kal::link::stream_of(c.l);
-    const auto ss = kal::link::stream_of(a.l);
+    const auto cs = kal::conn::stream_of(c.c);
+    const auto ss = kal::conn::stream_of(a.c);
 
     // A connection is a stream, and its bytes move through the stream
     // operations. That this interface adds no transfer operation of its own is
@@ -127,8 +127,8 @@ void net_section() {
               std::memcmp(buf, msg, sizeof msg - 1) == 0,
           "the bytes read are the bytes written");
 
-    if (kal::link::has(kal::link::halfclose)) {
-        check(kal::link::shutdown(c.l, kal::link::shut::write) == kal_ok,
+    if (kal::conn::has(kal::conn::halfclose)) {
+        check(kal::conn::shutdown(c.c, kal::conn::shut::write) == kal_ok,
               "a claimed half-closure is performed");
         char eof[4] = {};
         const kal_intptr e = kal_stream_read(ss, eof, sizeof eof);
@@ -139,13 +139,13 @@ void net_section() {
     // rather than read as one it does.
     kal_endpoint odd{};
     odd.addr_len = 7;
-    const auto bad = kal::link::connect(kal::link::stream, kal::link::at(odd));
+    const auto bad = kal::conn::open(kal::conn::stream, kal::conn::at(odd));
     check(bad.e == kal_err_invalid,
           "an endpoint of unknown length is refused, not misread");
 
-    kal::link::close(a.l);
-    kal::link::close(c.l);
-    kal::link::close(l.l);
+    kal::conn::close(a.c);
+    kal::conn::close(c.c);
+    kal::conn::close(l.l);
 }
 
 // openkal.datagram
@@ -284,12 +284,12 @@ void timeout_section() {
     // A bounded read of a listener that nobody connects to must expire rather
     // than wait. A listener is used rather than the standard input because the
     // latter may be a file, which is always ready.
-    const auto l = kal::link::listen(kal::link::stream, kal::link::at(loopback(0)));
+    const auto l = kal::conn::listen(kal::conn::stream, kal::conn::at(loopback(0)));
     if (l.e == kal_ok) {
         const auto a = kal::timeout::accept(l.l, 1000000 /* one millisecond */);
         check(a.e == kal_err_again,
               "an accept that nobody answers expires as kal_err_again");
-        kal::link::close(l.l);
+        kal::conn::close(l.l);
     }
 
     // A transfer of zero bytes does not wait and is not bounded.

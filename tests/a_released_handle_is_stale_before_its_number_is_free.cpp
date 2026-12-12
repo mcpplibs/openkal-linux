@@ -17,7 +17,7 @@
 #include <thread>
 import openkal.types;
 import openkal.fs;
-import openkal.link;
+import openkal.conn;
 import openkal.stream;
 import mcpplibs.mtest;
 
@@ -51,10 +51,10 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
 
     kal_endpoint any{};
     any.addr[0] = 127; any.addr[3] = 1; any.addr_len = 4;
-    const auto listening = kal::link::listen(kal::link::stream, kal::link::at(any));
+    const auto listening = kal::conn::listen(kal::conn::stream, kal::conn::at(any));
     expect(fatal(listening.e == kal_ok));
     const kal_listener lis = listening.l;
-    const auto bound = kal::link::local(lis);
+    const auto bound = kal::conn::local(lis);
     expect(fatal(bound.e == kal_ok));
     const kal_endpoint at = bound.ep;
 
@@ -62,22 +62,22 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
     std::atomic<long> served{0};
     std::thread accepting([&] {
         for (;;) {
-            const auto c = kal::link::accept(lis);
+            const auto c = kal::conn::accept(lis);
             if (c.e != kal_ok) break;
-            kal_stream_write(kal::link::stream_of(c.l), "okl", 3);
-            kal::link::close(c.l);
+            kal_stream_write(kal::conn::stream_of(c.c), "okl", 3);
+            kal::conn::close(c.c);
             served.fetch_add(1, std::memory_order_relaxed);
             if (stop.load(std::memory_order_relaxed)) break;
         }
     });
     std::thread connecting([&] {
         while (!stop.load(std::memory_order_relaxed)) {
-            const auto c = kal::link::connect(kal::link::stream, kal::link::at(at));
-            if (c.e == kal_ok) kal::link::close(c.l);
+            const auto c = kal::conn::open(kal::conn::stream, kal::conn::at(at));
+            if (c.e == kal_ok) kal::conn::close(c.c);
         }
         // One more, so the accepting context leaves its wait and sees the word.
-        const auto last = kal::link::connect(kal::link::stream, kal::link::at(at));
-        if (last.e == kal_ok) kal::link::close(last.l);
+        const auto last = kal::conn::open(kal::conn::stream, kal::conn::at(at));
+        if (last.e == kal_ok) kal::conn::close(last.c);
     });
 
     long opened = 0, stale = 0, short_reads = 0;
@@ -97,7 +97,7 @@ UTest a_released_handle_is_stale_before_its_number_is_free{
     stop.store(true, std::memory_order_relaxed);
     connecting.join();
     accepting.join();
-    kal::link::close(lis);
+    kal::conn::close(lis);
 
     expect(gt(opened, 0L));
     expect(gt(served.load(), 0L)) << "no connection was closed beside the opens; the test measured nothing";

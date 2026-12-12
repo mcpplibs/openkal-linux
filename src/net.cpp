@@ -1,7 +1,7 @@
 #include "sys.h"
 #include "handle.h"
 #include "endpoint.h"
-#include <openkal/link.h>
+#include <openkal/conn.h>
 
 namespace okl {
 kal_uintptr volume_props_of(int fd);   // fs.cpp
@@ -24,7 +24,7 @@ namespace {
 // generation makes a released handle stop being valid, which clause 7.2
 // requires and which a bare descriptor could not provide: the kernel reuses the
 // lowest free number, so a stale word would name whatever was opened next.
-int fd_of(kal_link c)     { return okl::unpack(c.h); }
+int fd_of(kal_conn c)     { return okl::unpack(c.h); }
 int fd_of(kal_listener l) { return okl::unpack(l.h); }
 
 int report_address(okl_long call, int fd, kal_endpoint* out) {
@@ -42,7 +42,7 @@ int report_address(okl_long call, int fd, kal_endpoint* out) {
 
 extern "C" {
 
-int okl_net_connect(const kal_endpoint* to, kal_link* out) {
+int okl_net_connect(const kal_endpoint* to, kal_conn* out) {
     if (to == nullptr || out == nullptr) return kal_err_invalid;
     const okl_long family = okl::family_of(*to);
     if (family < 0) return kal_err_invalid;
@@ -116,7 +116,7 @@ int okl_net_listen(const kal_endpoint* local, kal_listener* out) {
     return kal_ok;
 }
 
-int okl_net_accept(kal_listener l, kal_link* out) {
+int okl_net_accept(kal_listener l, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     const int fd = fd_of(l);
     if (fd < 0) return kal_err_invalid;
@@ -187,7 +187,7 @@ int okl_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_liste
     return kal_ok;
 }
 
-int okl_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
+int okl_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     unsigned char addr[110] = {};
     okl_long alen = 0;
@@ -210,7 +210,7 @@ int okl_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link
     return kal_ok;
 }
 
-kal_stream okl_net_stream(kal_link c) {
+kal_stream okl_net_stream(kal_conn c) {
     // The bare descriptor, for the reason okl_fs_stream gives: openkal.stream's
     // operations take whatever the environment's transfer calls take, and a
     // packed word is not that. It carries its type, so a handle crossing
@@ -218,11 +218,11 @@ kal_stream okl_net_stream(kal_link c) {
     return kal_stream{ okl::stream_word(c.h) };
 }
 
-int okl_net_peer(kal_link c, kal_endpoint* out) {
+int okl_net_peer(kal_conn c, kal_endpoint* out) {
     return report_address(okl::nr_getpeername, fd_of(c), out);
 }
 
-int okl_net_local(kal_link c, kal_endpoint* out) {
+int okl_net_local(kal_conn c, kal_endpoint* out) {
     return report_address(okl::nr_getsockname, fd_of(c), out);
 }
 
@@ -230,7 +230,7 @@ int okl_net_listener_local(kal_listener l, kal_endpoint* out) {
     return report_address(okl::nr_getsockname, fd_of(l), out);
 }
 
-int okl_net_shutdown(kal_link c, int direction) {
+int okl_net_shutdown(kal_conn c, int direction) {
     const int fd = fd_of(c);
     if (fd < 0) return kal_err_invalid;
 
@@ -251,7 +251,7 @@ int okl_net_shutdown(kal_link c, int direction) {
     return kal_ok;
 }
 
-void okl_net_close(kal_link c) { okl::release(c.h); }
+void okl_net_close(kal_conn c) { okl::release(c.h); }
 
 void okl_net_close_listener(kal_listener l) { okl::release(l.h); }
 
@@ -259,6 +259,6 @@ void okl_net_close_listener(kal_listener l) { okl::release(l.h); }
 // the socket call then reports it at the point of the attempt, and a word that
 // claimed less than the kernel offers would withhold a facility a caller could
 // have used.
-kal_uintptr okl_net_props(void) { return KAL_LINK_PROP_IPV6 | KAL_LINK_PROP_HALFCLOSE; }
+kal_uintptr okl_net_props(void) { return KAL_CONN_PROP_IPV6 | KAL_CONN_PROP_HALFCLOSE; }
 
 }  // extern "C"

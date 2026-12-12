@@ -21,11 +21,11 @@ names), and this implementation follows it; nothing behaves differently.
   end or a stream received; a borrowed one is never closed.
 - **One enquiry of properties** (`src/version.cpp`): `kal_props(KAL_IFACE_*)` answers what each
   interface's own enquiry did.
-- **`openkal.link`** (`src/link.cpp`): one transport whose shape is the socket's own, so nothing is
+- **`openkal.conn`** (`src/conn.cpp`): one transport whose shape is the socket's own, so nothing is
   kept beside the descriptor. A stream is a TCP socket or an `AF_UNIX` stream socket; the message shapes
   are the `SOCK_SEQPACKET` pair of 0.27.5's channel; the stream with handles
-  (`KAL_LINK_HANDLES`) is the `AF_UNIX` stream socket with `SCM_RIGHTS` beside the bytes, a received
-  descriptor arriving as a file --- the convention a display server's protocol uses. A link reached at a
+  (`KAL_CONN_HANDLES`) is the `AF_UNIX` stream socket with `SCM_RIGHTS` beside the bytes, a received
+  descriptor arriving as a file --- the convention a display server's protocol uses. A connection reached at a
   name binds at `/proc/self/fd/<dir>/<name>` as before.
 - **A file with no name** (`KAL_OPEN_ANONYMOUS`): `memfd_create`, read, written and mapped like any file.
 - **The pipe** is `kal_process_pipe`, and `KAL_PROCESS_PROP_PIPE`.
